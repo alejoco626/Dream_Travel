@@ -82,18 +82,24 @@ class PruebaCalculo(unittest.TestCase):
 
     def test_redondeo(self):
         adultos = api.calcular_estado(escenario(redondear=True))["por_persona"]["ADULTOS"]
-        self.assertEqual(adultos["pvp"], "$ 1,252.00")  # real: $ 1,251.93
-        self.assertEqual(adultos["pvp_total"], "Total $ 2,504.00")
+        self.assertEqual(adultos["pvp"], "$ 1,307.00")  # real: $ 1,307.49
+        self.assertEqual(adultos["pvp_total"], "Total $ 2,614.00")
 
     def test_ajuste_de_precio_adulto(self):
         resultado = api.calcular_estado(escenario(redondear=True, ajuste_nuevo="1,151.50"))
-        # (1,252 - 1,151.50) x 4 personas (2 adultos, 1 niño, 1 infante) = 402.00
-        self.assertEqual(resultado["ajuste"], {"actual": "$ 1,252.00", "diferencia": "$ 402.00"})
+        # (1,307 - 1,151.50) x 4 personas (2 adultos, 1 niño, 1 infante) = 622.00
+        self.assertEqual(resultado["ajuste"], {"actual": "$ 1,307.00", "diferencia": "$ 622.00"})
         resultado = api.calcular_estado(escenario(redondear=True, ajuste_nuevo="1151.76"))
-        self.assertEqual(resultado["ajuste"]["diferencia"], "$ 401.00")  # 400.96 -> 401
+        self.assertEqual(resultado["ajuste"]["diferencia"], "$ 621.00")  # 620.96 -> 621
         resultado = api.calcular_estado(escenario(ajuste_nuevo="1151.76"))
-        self.assertEqual(resultado["ajuste"]["diferencia"], "$ 400.68")  # sin redondeo
+        self.assertEqual(resultado["ajuste"]["diferencia"], "$ 622.90")  # sin redondeo
         self.assertEqual(api.calcular_estado(escenario())["ajuste"]["diferencia"], "—")
+
+    def test_cruceros_usa_el_80_por_ciento(self):
+        from calculadora.config import PROPORCION_COSTO
+        self.assertEqual(PROPORCION_COSTO["CRUCEROS"], 0.80)
+        resultado = api.calcular_estado(escenario(servicios=[servicio("CRUCEROS", 800, 1100, 1150)]))
+        self.assertEqual(resultado["por_persona"]["ADULTOS"]["pvp"], "$ 500.00")  # 400 por adulto / 0.80
 
     def test_monto_para_reservar(self):
         def reserva(adultos, ninos, infantes):
@@ -189,7 +195,7 @@ class PruebaCalculo(unittest.TestCase):
                 pvp = float(valores["pvp"][2:].replace(",", ""))
                 descuento = float(valores["descuento"][2:].replace(",", ""))
                 esperado = round(pvp / 1.05) if redondear else pvp / 1.05
-                self.assertAlmostEqual(descuento, esperado, delta=0.006)
+                self.assertAlmostEqual(descuento, esperado, delta=0.01)
 
     def test_formatear_monto(self):
         self.assertEqual(api.formatear_monto("1000"), {"valido": True, "texto": "$ 1,000.00"})

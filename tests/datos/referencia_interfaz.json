@@ -1,35 +1,35 @@
 {
  "resumen": {
   "ADULTOS": {
-   "pvp": "$ 1,251.93",
-   "pvp_q": "Q 9,865.21",
-   "pvp_total": "Total $ 2,503.86",
-   "descuento": "$ 1,192.31",
-   "descuento_q": "Q 9,395.44",
-   "descuento_total": "Total $ 2,384.63"
+   "pvp": "$ 1,307.49",
+   "pvp_q": "Q 10,302.98",
+   "pvp_total": "Total $ 2,614.97",
+   "descuento": "$ 1,245.22",
+   "descuento_q": "Q 9,812.37",
+   "descuento_total": "Total $ 2,490.45"
   },
   "NIÑOS": {
-   "pvp": "$ 1,234.24",
-   "pvp_q": "Q 9,725.81",
-   "pvp_total": "Total $ 1,234.24",
-   "descuento": "$ 1,175.47",
-   "descuento_q": "Q 9,262.68",
-   "descuento_total": "Total $ 1,175.47"
+   "pvp": "$ 1,275.91",
+   "pvp_q": "Q 10,054.14",
+   "pvp_total": "Total $ 1,275.91",
+   "descuento": "$ 1,215.15",
+   "descuento_q": "Q 9,575.37",
+   "descuento_total": "Total $ 1,215.15"
   },
   "INFANTES": {
-   "pvp": "$ 257.80",
-   "pvp_q": "Q 2,031.45",
-   "pvp_total": "Total $ 257.80",
-   "descuento": "$ 245.52",
-   "descuento_q": "Q 1,934.71",
-   "descuento_total": "Total $ 245.52"
+   "pvp": "$ 264.74",
+   "pvp_q": "Q 2,086.17",
+   "pvp_total": "Total $ 264.74",
+   "descuento": "$ 252.14",
+   "descuento_q": "Q 1,986.83",
+   "descuento_total": "Total $ 252.14"
   }
  },
  "totales": [
-  "$ 3,995.90",
-  "Q 31,487.67",
-  "$ 3,805.62",
-  "Q 29,988.26"
+  "$ 4,155.62",
+  "Q 32,746.28",
+  "$ 3,957.73",
+  "Q 31,186.94"
  ],
  "desglose": [
   "Concepto",
@@ -73,18 +73,18 @@
   "Adultos (2)",
   "$ 800.00",
   "$ 400.00",
-  "$ 888.89",
-  "$ 444.44",
+  "$ 1,000.00",
+  "$ 500.00",
   "Niños (1)",
   "$ 300.00",
   "$ 300.00",
-  "$ 333.33",
-  "$ 333.33",
+  "$ 375.00",
+  "$ 375.00",
   "Infantes (1)",
   "$ 50.00",
   "$ 50.00",
-  "$ 55.56",
-  "$ 55.56",
+  "$ 62.50",
+  "$ 62.50",
   "Seguro de viaje",
   "Adultos (2)",
   "$ 40.00",
@@ -136,7 +136,7 @@
   "TOTAL",
   "$ 3,386.00",
   "$ 2,321.00",
-  "$ 3,995.90",
-  "$ 2,743.97"
+  "$ 4,155.62",
+  "$ 2,848.13"
  ]
 }

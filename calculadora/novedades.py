@@ -17,6 +17,11 @@ SECCIONES = (
 )
 
 NOVEDADES = {
+    "1.0.20": {
+        "correcciones": [
+            "El porcentaje de Cruceros pasa de 90 % a 80 %",
+        ],
+    },
     "1.0.19": {
         "nuevo": [
             "Historial de negociaciones: guarda el enlace de Bitrix24, una referencia y el monto (Ctrl + G)",
