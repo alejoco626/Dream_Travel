@@ -17,11 +17,6 @@ SECCIONES = (
 )
 
 NOVEDADES = {
-    "1.0.24": {
-        "cambios": [
-            "La barra de arriba de la ventana toma el azul de la calculadora y ya no muestra el nombre ni el ícono: solo quedan minimizar, maximizar y cerrar",
-        ],
-    },
     "1.0.23": {
         "correcciones": [
             "La captura de pantalla fallaba con el desglose del Diseñador abierto: ya funciona",

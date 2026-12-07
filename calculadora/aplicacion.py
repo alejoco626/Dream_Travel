@@ -7,7 +7,7 @@ import sys
 import threading
 import traceback
 
-from . import barra_windows, plataforma
+from . import plataforma
 from .api import ARCHIVO_ERRORES, Api, registrar_error
 from .config import ID_APP_WINDOWS, NOMBRE_APP
 
@@ -57,14 +57,6 @@ def prueba_de_arranque(api, ventana):
     ventana.destroy()
 
 
-def _barra_azul(ventana):
-    """Cambia el aspecto de la barra de título; si falla, la ventana queda normal."""
-    try:
-        barra_windows.aplicar(ventana)
-    except Exception:
-        registrar_error(traceback.format_exc())
-
-
 def main():
     identificar_en_barra_de_tareas()
     try:
@@ -83,8 +75,6 @@ def main():
             text_select=True,
         )
         api._asignar_ventana(ventana)
-        if plataforma.ES_WINDOWS:
-            ventana.events.shown += lambda: _barra_azul(ventana)
         argumentos = {}
         if os.environ.get("CALCULADORA_PRUEBA_ARRANQUE"):
             argumentos = {"func": prueba_de_arranque, "args": (api, ventana)}
