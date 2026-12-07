@@ -46,6 +46,7 @@ class ServicioCapturado:
     modo: str
     montos: dict
     tipos_incluidos: frozenset
+    elegido: bool = True  # False: un Misceláneos al que aún no se le eligió cuál es
 
 
 @dataclass(frozen=True)

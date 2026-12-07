@@ -17,6 +17,23 @@ SECCIONES = (
 )
 
 NOVEDADES = {
+    "1.0.21": {
+        "nuevo": [
+            "Buscador al agregar servicios: encuentra por nombre, por referencia (barco, directo…) y por parecido",
+            "Misceláneos: lista con buscador y el aviso \"Elige un misceláneo\"",
+            "Funciones y especificaciones: nueva pestaña Servicios, un diccionario de la A a la Z",
+            "Diseñador con desglose: Hotel, Tours (actividades) y Traslados, con compras fuera del diseñador en Tours",
+            "Versión para Mac (Apple Silicon e Intel), con atajos ⌘ y actualización automática",
+            "Nuevo servicio Gift (regalo), sin porcentaje agregado",
+            "Copiar y pegar datos junto a la cámara: pasa una cotización a otra calculadora para hacer una parecida",
+        ],
+        "cambios": [
+            "Las listas de servicios y misceláneos van de la A a la Z y se resaltan en celeste",
+            "Aviso amarillo si escribes un monto sin elegir el misceláneo",
+            "Las condiciones de pago (fechas o No reembolsable) son obligatorias para guardar y tomar capturas",
+            "Repartir monto: el niño pesa 0.65 (antes 0.75)",
+        ],
+    },
     "1.0.20": {
         "correcciones": [
             "El porcentaje de Cruceros pasa de 90 % a 80 %",

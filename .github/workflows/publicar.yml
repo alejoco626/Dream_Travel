@@ -32,9 +32,10 @@ jobs:
 
       - name: Compilar el programa
         run: >
-          pyinstaller --onedir --windowed --clean --noconfirm
+          pyinstaller --onedir --windowed --clean --noconfirm --noupx
           --name Calculadora_Dream_Travel
           --icon icono_calculadora.ico
+          --version-file version_info.txt
           --add-data "icono_calculadora.ico;."
           --add-data "calculadora/web;calculadora/web"
           --collect-all webview
@@ -56,7 +57,7 @@ jobs:
 
       - name: Crear el instalador
         run: |
-          $version = $env:ETIQUETA.TrimStart("v")
+          $version = ($env:ETIQUETA.TrimStart("v") -split "-")[0]
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DAppVersion=$version" instalador.iss
 
       - name: Publicar la version en GitHub
@@ -66,5 +67,94 @@ jobs:
           if ($LASTEXITCODE -eq 0) {
             gh release upload "$env:ETIQUETA" $archivo --clobber
           } else {
-            gh release create "$env:ETIQUETA" $archivo --title "Version $env:ETIQUETA" --generate-notes
+            # Una etiqueta con sufijo (v1.0.21-prueba) es una prueba: no le llega a nadie por la actualizacion automatica.
+            $previa = @(); if ($env:ETIQUETA.Contains("-")) { $previa = @("--prerelease") }
+            gh release create "$env:ETIQUETA" $archivo --title "Version $env:ETIQUETA" --generate-notes @previa
+            # Si el trabajo de Mac creo la version al mismo tiempo, solo se sube el archivo.
+            if ($LASTEXITCODE -ne 0) { gh release upload "$env:ETIQUETA" $archivo --clobber }
           }
+
+  construir-mac:
+    # Un .zip por cada tipo de procesador de Mac: Apple Silicon (M1 o mas nuevo) e Intel.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - ejecutor: macos-latest
+            sufijo: AppleSilicon
+          - ejecutor: macos-15-intel
+            sufijo: Intel
+    runs-on: ${{ matrix.ejecutor }}
+    env:
+      ETIQUETA: ${{ github.ref_name }}
+      GH_TOKEN: ${{ github.token }}
+      APP: dist/Calculadora DT.app
+      PAQUETE: Calculadora_DT_Mac_${{ matrix.sufijo }}.zip
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        run: pip install -r requirements.txt pyinstaller
+
+      - name: Ejecutar pruebas
+        run: python -m unittest discover -s tests -t . -v
+
+      - name: Poner el numero de version en el programa
+        run: python poner_version.py "$ETIQUETA"
+
+      - name: Compilar la app
+        run: >
+          pyinstaller --windowed --clean --noconfirm
+          --name "Calculadora DT"
+          --icon icono_calculadora.icns
+          --osx-bundle-identifier com.dreamtravel.calculadora
+          --add-data "calculadora/web:calculadora/web"
+          --collect-all webview
+          calculadora_dream_travel.py
+
+      - name: Datos de la app y firma local
+        # Sin cuenta de pago de Apple la app no se "notariza", pero si se firma de forma local
+        # (obligatorio en Apple Silicon: una app sin firma no abre).
+        run: |
+          VERSION="${ETIQUETA#v}"; VERSION="${VERSION%%-*}"
+          PLIST="$APP/Contents/Info.plist"
+          plutil -replace CFBundleDisplayName -string "Calculadora de viajes D&T" "$PLIST"
+          plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
+          plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
+          plutil -replace LSMinimumSystemVersion -string "13.0" "$PLIST"
+          plutil -replace NSHumanReadableCopyright -string "Dream & Travel" "$PLIST"
+          codesign --force --deep --sign - "$APP"
+          codesign --verify --deep --strict "$APP"
+
+      - name: Comprobar que la app abre
+        # No frena la publicacion si el ejecutor no tiene pantalla: solo deja el resultado a la vista.
+        continue-on-error: true
+        run: |
+          rm -f "$HOME/Library/Logs/DreamTravel/calculadora_error.log"
+          CALCULADORA_PRUEBA_ARRANQUE=1 python - <<'PY'
+          import subprocess, sys
+          try:
+              codigo = subprocess.run(["dist/Calculadora DT.app/Contents/MacOS/Calculadora DT"], timeout=90).returncode
+          except subprocess.TimeoutExpired:
+              sys.exit("La app no cerro a tiempo")
+          sys.exit(codigo)
+          PY
+          if [ -f "$HOME/Library/Logs/DreamTravel/calculadora_error.log" ]; then
+            cat "$HOME/Library/Logs/DreamTravel/calculadora_error.log"
+            exit 1
+          fi
+
+      - name: Crear el .zip
+        run: ditto -c -k --sequesterRsrc --keepParent "$APP" "$PAQUETE"
+
+      - name: Publicar en la version de GitHub
+        run: |
+          PREVIA=""; case "$ETIQUETA" in *-*) PREVIA="--prerelease" ;; esac
+          gh release view "$ETIQUETA" >/dev/null 2>&1 \
+            || gh release create "$ETIQUETA" --title "Version $ETIQUETA" --generate-notes $PREVIA >/dev/null 2>&1 \
+            || true
+          gh release upload "$ETIQUETA" "$PAQUETE" --clobber

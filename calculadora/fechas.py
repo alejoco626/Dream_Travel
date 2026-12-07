@@ -56,7 +56,7 @@ def revisar_fechas(texto_viaje, texto_cancelacion, hoy):
     if viaje is not None and viaje < hoy:
         return {"texto": "La fecha de viaje ya pasó.", "tono": "error", "campo": "viaje"}
     if viaje is None or cancelacion is None:
-        return {"texto": "Escribe las dos fechas para ver la fecha de pago.", "tono": "neutro", "campo": None}
+        return {"texto": "Obligatorio: escribe las dos fechas o marca «No reembolsable».", "tono": "neutro", "campo": None}
     if cancelacion > viaje:
         return {
             "texto": "La cancelación del hotel no puede ser después del viaje.",

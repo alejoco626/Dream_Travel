@@ -13,6 +13,7 @@
       <symbol id="i-menos" viewBox="0 0 24 24"><path d="M5 12h14" /></symbol>
       <symbol id="i-cerrar" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18" /></symbol>
       <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6" /></symbol>
+      <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M6 9.5l6 6 6-6" /></symbol>
       <symbol id="i-flecha-izq" viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6" /></symbol>
       <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5" /></symbol>
       <symbol id="i-calendario" viewBox="0 0 24 24">
@@ -35,6 +36,7 @@
       <symbol id="i-buscar" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5" /><path d="M16 16l4 4" /></symbol>
       <symbol id="i-reparto" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M12 3.5V12l6 6" /></symbol>
       <symbol id="i-redondear" viewBox="0 0 24 24"><path d="M6 17l6-10 6 10M9 13h6" /></symbol>
+      <symbol id="i-pegar" viewBox="0 0 24 24"><rect x="6" y="5" width="12" height="15" rx="2" /><path d="M9.5 5V4h5v1M9 11h6M9 15h4" /></symbol>
       <symbol id="i-copiar" viewBox="0 0 24 24"><rect x="8" y="8" width="11" height="12" rx="2" /><path d="M5 15V6a2 2 0 0 1 2-2h8" /></symbol>
       <symbol id="i-lista" viewBox="0 0 24 24"><path d="M8 7h11M8 12h11M8 17h11M4.5 7h.01M4.5 12h.01M4.5 17h.01" /></symbol>
       <symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z" /><circle cx="8.5" cy="8.5" r="1.3" /></symbol>
@@ -53,8 +55,8 @@
           <button class="boton-banda" id="boton-historial" type="button" data-ayuda="Negociaciones guardadas este mes · Ctrl + H">
             <svg class="icono"><use href="#i-reloj" /></svg><span class="texto-banda">Historial</span><span class="insignia" id="insignia-historial" hidden>0</span>
           </button>
-          <button class="boton-banda" id="boton-funciones" type="button" data-ayuda="Qué hace cada función y atajos de teclado · F1">
-            <svg class="icono"><use href="#i-funciones" /></svg><span class="texto-banda">Funciones</span>
+          <button class="boton-banda" id="boton-funciones" type="button" data-ayuda="Qué hace cada función, atajos de teclado y diccionario de servicios · F1">
+            <svg class="icono"><use href="#i-funciones" /></svg><span class="texto-banda">Funciones<span class="texto-largo"> y especificaciones</span></span>
           </button>
         </div>
         <div class="reloj">
@@ -131,7 +133,7 @@
                 <div class="interior">
                   <div class="fechas">
                     <div class="fecha-campo">
-                      <label for="fecha-viaje">Fecha de viaje</label>
+                      <label for="fecha-viaje">Fecha de viaje <span class="obligatorio" aria-hidden="true">*</span></label>
                       <div class="grupo">
                         <input class="campo" id="fecha-viaje" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" />
                         <button class="boton-icono" type="button" data-calendario="fecha-viaje" data-ayuda="Elegir en el calendario">
@@ -140,7 +142,7 @@
                       </div>
                     </div>
                     <div class="fecha-campo">
-                      <label for="fecha-cancelacion">Fecha de cancelación del hotel</label>
+                      <label for="fecha-cancelacion">Fecha de cancelación del hotel <span class="obligatorio" aria-hidden="true">*</span></label>
                       <div class="grupo">
                         <input class="campo" id="fecha-cancelacion" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" />
                         <button class="boton-icono" type="button" data-calendario="fecha-cancelacion" data-ayuda="Elegir en el calendario">
@@ -149,7 +151,7 @@
                       </div>
                     </div>
                   </div>
-                  <div class="aviso-pago neutro" id="aviso-pago">Escribe las dos fechas para ver la fecha de pago.</div>
+                  <div class="aviso-pago neutro" id="aviso-pago">Obligatorio: escribe las dos fechas o marca «No reembolsable».</div>
                 </div>
               </div>
               </div>
@@ -258,9 +260,17 @@
         <button class="enlace-carpeta" id="enlace-carpeta" type="button" data-ayuda="Abrir la carpeta de la calculadora">
           Historial y capturas en Documentos › Calculadora D&amp;T</button>
         · Versión <span id="version"></span>
-        <button class="boton-captura" id="boton-captura" type="button" data-ayuda="Copiar y guardar captura de toda la calculadora · Ctrl + Shift + S" aria-label="Copiar y guardar captura de toda la calculadora">
-          <svg class="icono"><use href="#i-camara" /></svg>
-        </button>
+        <div class="acciones-pie">
+          <button class="boton-captura" id="boton-pegar" type="button" data-ayuda="Pegar los datos copiados de otra calculadora" aria-label="Pegar datos de otra calculadora">
+            <svg class="icono"><use href="#i-pegar" /></svg>
+          </button>
+          <button class="boton-captura" id="boton-copiar-datos" type="button" data-ayuda="Copiar todos los datos para pegarlos en otra calculadora" aria-label="Copiar datos para otra calculadora">
+            <svg class="icono"><use href="#i-copiar" /></svg>
+          </button>
+          <button class="boton-captura" id="boton-captura" type="button" data-ayuda="Copiar y guardar captura de toda la calculadora · Ctrl + Shift + S" aria-label="Copiar y guardar captura de toda la calculadora">
+            <svg class="icono"><use href="#i-camara" /></svg>
+          </button>
+        </div>
       </footer>
     </div>
 
@@ -268,6 +278,7 @@
     <div class="ayuda" id="ayuda" role="tooltip"></div>
 
     <script src="vendor/html2canvas.min.js"></script>
+    <script src="busqueda.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

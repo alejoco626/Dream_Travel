@@ -165,6 +165,7 @@ class PruebaApiHistorial(unittest.TestCase):
                  "adultos_ninos_infantes": "$ 0.00", "total": "$ 0.00"}, "incluye": {}},
             ],
             "redondear": True, "repartir": False, "con_descuento": False, "intruso": "x" * 10,
+            "no_reembolsable": True,
         }
 
     def tearDown(self):

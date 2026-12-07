@@ -8,6 +8,12 @@ AppId={{5727CCB4-70EA-45AD-A938-C707C8C610DA}
 AppName=Calculadora de viajes D&T
 AppVersion={#AppVersion}
 AppPublisher=Dream & Travel
+; Datos del instalador que Windows muestra en Propiedades > Detalles (un instalador con datos completos
+; levanta menos sospechas en el antivirus que uno anonimo).
+VersionInfoCompany=Dream & Travel
+VersionInfoProductName=Calculadora de viajes D&T
+VersionInfoDescription=Instalador de la Calculadora de viajes D&T
+VersionInfoCopyright=Dream & Travel
 DefaultDirName={autopf}\Dream Travel Calculadora
 DisableDirPage=yes
 DisableProgramGroupPage=yes

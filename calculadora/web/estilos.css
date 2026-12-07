@@ -57,6 +57,9 @@
   --desactivado-texto: #8a929c;
   --exito: #1e7a4c;
   --peligro: #c62828;
+  --celeste: #0a6aa1;
+  --celeste-suave: #e3f2fc;
+  --celeste-borde: #9fd0ee;
 
   --radio-tarjeta: 14px;
   --radio-control: 8px;
@@ -66,6 +69,7 @@
   --rapido: 120ms;
   --normal: 180ms;
   --lento: 220ms;
+  --suave-tiempo: 280ms; /* movimientos de diseño: columnas que se abren, filas que entran */
   --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
 }
 
@@ -519,25 +523,51 @@ svg.icono {
 .tabla-servicios {
   --col-nombre: minmax(190px, 1fr);
   --col-monto: 180px;
-  --columnas: var(--col-nombre) repeat(3, var(--col-monto)) 40px;
+  --ancho-ninos: var(--col-monto);
+  --ancho-infantes: var(--col-monto);
+  --columnas: var(--col-nombre) var(--col-monto) var(--ancho-ninos) var(--ancho-infantes) 40px;
   overflow-x: auto;
 }
-.tabla-servicios.sin-ninos,
+/* Niños e infantes: la columna mide 0 mientras no se usa, así se abre y se cierra con una transición. */
+.tabla-servicios.sin-ninos {
+  --ancho-ninos: 0px;
+}
 .tabla-servicios.sin-infantes {
-  --columnas: var(--col-nombre) repeat(2, var(--col-monto)) 40px;
-}
-.tabla-servicios.sin-ninos.sin-infantes {
-  --columnas: var(--col-nombre) var(--col-monto) 40px;
-}
-.tabla-servicios.sin-ninos .col-ninos,
-.tabla-servicios.sin-infantes .col-infantes {
-  display: none;
+  --ancho-infantes: 0px;
 }
 .fila-servicio,
 .encabezado-servicios {
   display: grid;
   grid-template-columns: var(--columnas);
   align-items: center;
+  transition: grid-template-columns var(--suave-tiempo) var(--curva);
+}
+/* El contenido de esas columnas entra deslizándose y apareciendo; al salir se desvanece. */
+.tabla-servicios .col-ninos,
+.tabla-servicios .col-infantes {
+  min-width: 0;
+  overflow: hidden;
+  transition: opacity var(--lento) ease, transform var(--suave-tiempo) var(--curva),
+    padding var(--suave-tiempo) var(--curva), background-color var(--rapido) ease,
+    color var(--rapido) ease, visibility 0s linear;
+}
+.tabla-servicios.sin-ninos .col-ninos,
+.tabla-servicios.sin-infantes .col-infantes {
+  opacity: 0;
+  visibility: hidden; /* sin foco ni clics, igual que si no estuviera */
+  pointer-events: none;
+  padding-left: 0;
+  padding-right: 0;
+  transform: translateX(18px);
+  transition: opacity var(--rapido) ease, transform var(--suave-tiempo) var(--curva),
+    padding var(--suave-tiempo) var(--curva), visibility 0s linear var(--suave-tiempo);
+}
+/* La captura de pantalla no espera a que termine ninguna animación */
+.app.capturando *,
+.app.capturando *::before,
+.app.capturando *::after {
+  transition: none !important;
+  animation: none !important;
 }
 .encabezado-servicios > div {
   font-size: 12px;
@@ -662,7 +692,7 @@ svg.icono {
 }
 .cuerpo-servicios .fila-servicio {
   border-radius: 10px;
-  transition: background-color var(--rapido) ease;
+  transition: background-color var(--rapido) ease, grid-template-columns var(--suave-tiempo) var(--curva);
   animation: entrar var(--lento) var(--curva);
 }
 .cuerpo-servicios .fila-servicio:nth-child(even of .fila-servicio) {
@@ -698,24 +728,6 @@ svg.icono {
 }
 .fila-servicio.saliendo {
   animation: salir var(--normal) var(--curva) forwards;
-}
-.selector {
-  height: 34px;
-  border: 1px solid var(--borde-campo);
-  border-radius: var(--radio-control);
-  background: var(--fondo);
-  padding: 0 8px;
-  min-width: 190px;
-  outline: none;
-  cursor: pointer;
-  transition: border-color var(--rapido) ease, box-shadow var(--rapido) ease;
-}
-.selector:hover {
-  border-color: var(--borde-campo-hover);
-}
-.selector:focus {
-  border-color: var(--marca);
-  box-shadow: 0 0 0 3px rgba(0, 61, 107, 0.14);
 }
 .acciones-servicios {
   margin-top: 12px;
@@ -766,23 +778,6 @@ svg.icono {
     opacity: 0;
     transform: translateY(-4px) scale(0.98);
   }
-}
-.menu button {
-  display: block;
-  width: 100%;
-  min-width: 220px;
-  text-align: left;
-  border: 0;
-  background: transparent;
-  padding: 8px 12px;
-  border-radius: 8px;
-  transition: background-color var(--rapido) ease, color var(--rapido) ease;
-  outline: none;
-}
-.menu button:hover,
-.menu button:focus-visible {
-  background: var(--resalte);
-  color: var(--marca);
 }
 
 .calendario {
@@ -1130,8 +1125,41 @@ div.copiable {
   line-height: 1.3;
   color: var(--texto-secundario);
 }
+/* Al sumar niños o infantes, su bloque se despliega hacia abajo empujando suavemente lo que sigue; al quitarlos, se pliega. */
+.por-persona .bloque-tipo.entrando > *,
+.por-persona .bloque-tipo.saliendo > * {
+  overflow: hidden;
+}
 .por-persona .bloque-tipo.entrando > * {
-  animation: aparecer var(--normal) ease;
+  animation: entrar-fila var(--suave-tiempo) var(--curva);
+}
+.por-persona .bloque-tipo.saliendo > * {
+  animation: salir-fila var(--lento) var(--curva) forwards;
+}
+@keyframes entrar-fila {
+  from {
+    max-height: 0;
+    padding-top: 0;
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    max-height: 56px;
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes salir-fila {
+  from {
+    max-height: 56px;
+    opacity: 1;
+  }
+  to {
+    max-height: 0;
+    padding-top: 0;
+    opacity: 0;
+    transform: translateY(-10px);
+  }
 }
 
 .resumen-totales {
@@ -1218,11 +1246,15 @@ div.copiable {
 }
 
 /* -------------------------------------------------- captura y ayudas flotantes */
-.boton-captura {
+.acciones-pie {
   position: absolute;
   right: 24px;
   bottom: 2px;
   z-index: 20;
+  display: flex;
+  gap: 2px;
+}
+.boton-captura {
   width: 30px;
   height: 30px;
   border-radius: 8px;
@@ -1422,7 +1454,7 @@ div.copiable {
   overflow: visible;
   min-height: 0;
 }
-.app.capturando .boton-captura {
+.app.capturando .acciones-pie {
   display: none;
 }
 .app.capturando,
@@ -1486,9 +1518,8 @@ div.copiable {
   .encabezado-servicios > div {
     white-space: normal;
   }
-  .selector {
+  .selector-boton {
     min-width: 0;
-    width: 100%;
   }
   .personas {
     gap: 24px;
@@ -2117,4 +2148,605 @@ kbd {
 .grupo-dia[hidden],
 .vacio-hist[hidden] {
   display: none;
+}
+
+/* ------------------------------------------------------------ lista con buscador */
+/* Servicios y Misceláneos: al pasar el mouse se resalta en celeste tenue (como el rojo de la X de quitar). */
+.selector-boton {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  max-width: 270px;
+  min-width: 200px;
+  height: 36px;
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--borde-campo);
+  border-radius: 10px;
+  background: var(--fondo);
+  color: var(--texto);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: border-color var(--rapido) ease, background-color var(--rapido) ease,
+    box-shadow var(--rapido) ease, color var(--rapido) ease, transform var(--rapido) ease;
+}
+.selector-boton .etiqueta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.selector-boton svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--icono);
+  transition: transform var(--normal) var(--curva), color var(--rapido) ease;
+}
+.selector-boton:hover {
+  border-color: var(--celeste-borde);
+  background: var(--celeste-suave);
+  color: var(--celeste);
+}
+.selector-boton:hover svg {
+  color: var(--celeste);
+}
+.selector-boton:active {
+  transform: scale(0.98);
+}
+.selector-boton:focus-visible,
+.selector-boton[aria-expanded="true"] {
+  border-color: var(--marca);
+  box-shadow: 0 0 0 3px rgba(0, 61, 107, 0.14);
+}
+.selector-boton[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+/* Todavía no se ha elegido: borde punteado y texto de invitación */
+.selector-boton.sin-elegir {
+  border-style: dashed;
+  color: var(--texto-secundario);
+  font-weight: 500;
+}
+.selector-boton.alerta {
+  border-style: solid;
+  border-color: #d4a017;
+  background: #fff8e1;
+  color: #7a5a00;
+}
+.selector-boton.campo-captura {
+  display: block;
+  line-height: 34px;
+  padding: 0 12px;
+}
+
+.selector-busqueda {
+  width: 320px;
+  padding: 8px;
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.buscador {
+  position: relative;
+  display: block;
+}
+.buscador svg {
+  position: absolute;
+  left: 11px;
+  top: 50%;
+  width: 16px;
+  height: 16px;
+  transform: translateY(-50%);
+  color: var(--icono);
+  pointer-events: none;
+}
+.buscador input {
+  width: 100%;
+  height: 38px;
+  padding: 0 12px 0 34px;
+  border: 1px solid var(--borde-campo);
+  border-radius: 10px;
+  background: var(--superficie);
+  font: inherit;
+  outline: none;
+  transition: border-color var(--rapido) ease, background-color var(--rapido) ease, box-shadow var(--rapido) ease;
+}
+.buscador input:hover {
+  border-color: var(--borde-campo-hover);
+}
+.buscador input:focus {
+  border-color: var(--marca);
+  background: var(--fondo);
+  box-shadow: 0 0 0 3px rgba(0, 61, 107, 0.14);
+}
+/* Barrita que corre mientras se espera a que termines de escribir */
+.progreso-busqueda {
+  height: 2px;
+  margin: -2px 8px 0;
+  border-radius: 2px;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity var(--rapido) ease;
+}
+.progreso-busqueda::after {
+  content: "";
+  display: block;
+  width: 40%;
+  height: 100%;
+  background: linear-gradient(90deg, transparent, var(--celeste), transparent);
+  animation: barrido 0.8s linear infinite;
+}
+.buscando > .progreso-busqueda {
+  opacity: 1;
+}
+@keyframes barrido {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(250%);
+  }
+}
+.buscando .lista-opciones,
+.buscando .dic-lista {
+  opacity: 0.55;
+}
+.lista-opciones {
+  max-height: min(300px, 42vh);
+  overflow-y: auto;
+  scrollbar-width: thin;
+  padding: 2px;
+  transition: opacity var(--rapido) ease;
+}
+.lista-opciones.nueva,
+.dic-lista.nueva {
+  animation: aparecer var(--rapido) ease;
+}
+.opcion-lista {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 9px 12px;
+  border-radius: 10px;
+  font: inherit;
+  color: var(--texto);
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--rapido) ease, color var(--rapido) ease;
+}
+.opcion-lista.activa,
+.opcion-lista:hover {
+  background: var(--celeste-suave);
+  color: var(--celeste);
+}
+.opcion-lista.actual {
+  font-weight: 700;
+}
+.opcion-lista .marca-actual {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--marca);
+}
+mark {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-decoration-color: rgba(10, 106, 161, 0.45);
+  text-decoration-thickness: 2px;
+  text-underline-offset: 3px;
+}
+/* Al elegir: se hunde y regresa */
+.opcion-lista.hundiendose {
+  background: #d3eafa;
+  color: var(--celeste);
+  animation: hundir 230ms var(--curva);
+}
+@keyframes hundir {
+  0% {
+    transform: scale(1);
+  }
+  38% {
+    transform: scale(0.955) translateY(1px);
+  }
+  72% {
+    transform: scale(1.012);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+.rotulo-lista {
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--icono);
+  padding: 10px 12px 2px;
+}
+.sin-resultados {
+  display: grid;
+  gap: 2px;
+  padding: 18px 12px;
+  text-align: center;
+  color: var(--texto-secundario);
+  font-size: 12.5px;
+}
+.sin-resultados b {
+  color: var(--texto);
+  font-size: 13.5px;
+}
+.pie-selector {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 2px -8px -8px;
+  padding: 10px 14px;
+  border: 0;
+  border-top: 1px solid var(--divisor);
+  border-radius: 0 0 14px 14px;
+  background: transparent;
+  font: inherit;
+  font-size: 12.5px;
+  color: var(--texto-secundario);
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--rapido) ease, color var(--rapido) ease;
+}
+.pie-selector:hover,
+.pie-selector:focus-visible {
+  background: var(--celeste-suave);
+  color: var(--celeste);
+}
+.pie-selector svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+/* ------------------------------------------------- Funciones y especificaciones */
+.funciones-ventana {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+  /* Mismo tamaño en las dos pestañas: la ventana no salta al buscar ni al cambiar de pestaña */
+  height: min(700px, calc(100vh - 150px));
+}
+.pestanas {
+  display: flex;
+  gap: 4px;
+  margin: 6px 0 8px;
+  border-bottom: 1px solid var(--divisor);
+}
+.pestana {
+  position: relative;
+  border: 0;
+  background: transparent;
+  padding: 10px 14px;
+  border-radius: 8px 8px 0 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--texto-secundario);
+  cursor: pointer;
+  outline: none;
+  transition: color var(--rapido) ease, background-color var(--rapido) ease;
+}
+.pestana:hover {
+  background: var(--celeste-suave);
+  color: var(--celeste);
+}
+.pestana.activa {
+  color: var(--marca);
+}
+.pestana.activa::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: -1px;
+  height: 3px;
+  border-radius: 3px 3px 0 0;
+  background: var(--marca);
+  animation: aparecer var(--normal) ease;
+}
+.pestana:focus-visible {
+  box-shadow: 0 0 0 3px rgba(0, 61, 107, 0.14);
+}
+.paneles {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-height: 0;
+}
+.paneles > [role="tabpanel"] {
+  animation: aparecer var(--normal) ease;
+}
+.paneles > [hidden] {
+  display: none;
+}
+.diccionario {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.dic-barra {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 2px 0 4px;
+  background: var(--fondo);
+}
+.dic-barra .buscador {
+  flex: 1;
+  max-width: 560px;
+}
+.dic-contador {
+  font-size: 12.5px;
+  color: var(--texto-secundario);
+}
+.diccionario > .progreso-busqueda {
+  margin-top: -6px;
+}
+.dic-lista {
+  display: grid;
+  gap: 8px;
+  transition: opacity var(--rapido) ease;
+}
+.dic-lista .rotulo-lista {
+  padding-left: 4px;
+}
+.dic-item {
+  border: 1px solid var(--borde-tarjeta);
+  border-radius: 12px;
+  background: var(--fondo);
+  overflow: hidden;
+  transition: border-color var(--rapido) ease, box-shadow var(--rapido) ease;
+}
+.dic-item:hover,
+.dic-item.abierta {
+  border-color: var(--celeste-borde);
+}
+.dic-item.abierta {
+  box-shadow: 0 1px 4px rgba(16, 24, 40, 0.06);
+}
+.dic-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 12px 14px;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  outline: none;
+  transition: background-color var(--rapido) ease;
+}
+.dic-cabeza:hover,
+.dic-cabeza:focus-visible {
+  background: var(--celeste-suave);
+}
+.dic-nombre {
+  flex: 1;
+  font-weight: 700;
+}
+.dic-cabeza svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--icono);
+  transition: transform var(--normal) var(--curva);
+}
+.dic-item.abierta .dic-cabeza svg {
+  transform: rotate(180deg);
+}
+/* Se abre y se cierra con una transición de altura suave */
+.dic-detalle {
+  display: grid;
+  grid-template-rows: 0fr;
+  transition: grid-template-rows var(--normal) var(--curva);
+}
+.dic-item.abierta .dic-detalle {
+  grid-template-rows: 1fr;
+}
+.dic-interior {
+  min-height: 0;
+  overflow: hidden;
+}
+.dic-contenido {
+  padding: 0 14px 14px;
+}
+.dic-descripcion {
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+.dic-chips,
+.dic-opciones,
+.dic-refs {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+}
+.dic-opciones b,
+.dic-refs b {
+  margin-right: 2px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
+.dic-chip {
+  font-size: 12px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--superficie);
+  color: var(--texto-secundario);
+}
+.dic-chip.opcion {
+  background: var(--suave);
+  color: var(--marca);
+}
+.dic-chip.ref {
+  background: transparent;
+  border: 1px dashed var(--borde-campo);
+}
+
+/* El nombre completo del botón solo cabe en pantallas anchas; en las demás basta "Funciones". */
+@media (max-width: 1560px) {
+  .boton-banda .texto-largo {
+    display: none;
+  }
+}
+
+/* ---------------------------------------------------------------- Diseñador: desglose */
+/* El desglose comparte las columnas de la tabla (subcuadrícula), así los montos quedan alineados. */
+.fila-servicio > .desglose {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  grid-template-rows: 0fr;
+  padding: 0;
+  visibility: hidden;
+  transition: grid-template-rows var(--suave-tiempo) var(--curva), grid-template-columns var(--suave-tiempo) var(--curva),
+    visibility 0s linear var(--suave-tiempo);
+}
+.fila-servicio > .desglose.abierto {
+  grid-template-rows: 1fr;
+  visibility: visible;
+  transition-delay: 0s;
+}
+.desglose-interior {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  min-height: 0;
+  overflow: hidden;
+  margin: 0;
+  border-radius: 10px;
+  background: var(--celeste-suave);
+  background: color-mix(in srgb, var(--celeste-suave) 60%, transparent);
+  opacity: 0;
+  transition: opacity var(--suave-tiempo) ease;
+}
+.desglose.abierto > .desglose-interior {
+  opacity: 1;
+}
+.desglose-chips {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 12px 14px 6px;
+}
+.desglose-titulo {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--texto-secundario);
+}
+.sub-fila,
+.sub-externas,
+.sub-lista {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: subgrid;
+  align-items: center;
+}
+.sub-fila[hidden],
+.sub-externas[hidden] {
+  display: none;
+}
+.sub-fila {
+  animation: entrar var(--lento) var(--curva);
+}
+.sub-fila.saliendo {
+  animation: salir var(--normal) var(--curva) forwards;
+}
+.sub-fila > div {
+  padding: 5px 8px;
+}
+.sub-fila > .sub-nombre {
+  padding-left: 26px;
+  font-weight: 600;
+  position: relative;
+}
+.sub-fila > .sub-nombre::before {
+  content: "";
+  position: absolute;
+  left: 14px;
+  top: 50%;
+  width: 7px;
+  height: 7px;
+  margin-top: -3px;
+  border-radius: 50%;
+  background: var(--celeste-borde);
+}
+.sub-fila.externa > .sub-nombre .campo {
+  width: 100%;
+  font-weight: 400;
+}
+.sub-fila.externa > .sub-nombre::before {
+  background: transparent;
+  border: 2px solid var(--celeste-borde);
+  box-sizing: border-box;
+}
+.sub-agregar {
+  grid-column: 1 / -1;
+  padding: 4px 14px 6px 26px;
+}
+.desglose-interior > :last-child {
+  margin-bottom: 8px;
+}
+.boton.pequeno {
+  height: 30px;
+  padding: 0 12px;
+  font-size: 12.5px;
+  gap: 6px;
+}
+.boton.pequeno svg {
+  width: 14px;
+  height: 14px;
+}
+/* El total del Diseñador se calcula solo: se ve como dato, no como campo para escribir. */
+.campo.monto.calculado {
+  pointer-events: none;
+  background: transparent;
+  border-color: transparent;
+  font-weight: 700;
+}
+.selector-boton.abierto {
+  border-color: var(--celeste-borde);
+  background: var(--celeste-suave);
+}
+.selector-boton.abierto svg {
+  transform: rotate(180deg);
+}
+
+/* Condiciones de pago obligatorias */
+.obligatorio {
+  color: var(--peligro);
+  font-weight: 700;
+}
+.campo.falta {
+  border-color: var(--peligro);
+  box-shadow: 0 0 0 3px rgba(198, 40, 40, 0.14);
+  animation: sacudir 260ms var(--curva);
 }

@@ -39,7 +39,17 @@ def guardar_captura(imagen):
 
 
 modulo_api.copiar_imagen_portapapeles = guardar_captura
-modulo_api.copiar_texto_portapapeles = lambda texto: print(f"Copiado: {texto}", flush=True)
+_PORTAPAPELES = {"texto": ""}
+
+
+def _copiar_texto(texto):
+    _PORTAPAPELES["texto"] = texto
+    print(f"Copiado: {texto[:200]}", flush=True)
+
+
+# El portapapeles de la vista previa vive en memoria: sirve para probar copiar y pegar datos.
+modulo_api.copiar_texto_portapapeles = _copiar_texto
+modulo_api.leer_texto_portapapeles = lambda: _PORTAPAPELES["texto"]
 modulo_api.abrir_en_windows = lambda destino: print(f"Abrir: {destino}", flush=True)
 API = modulo_api.Api()
 

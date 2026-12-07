@@ -2,10 +2,12 @@
 
 import ctypes
 import os
+import subprocess
 import sys
 import threading
 import traceback
 
+from . import plataforma
 from .api import ARCHIVO_ERRORES, Api, registrar_error
 from .config import ID_APP_WINDOWS, NOMBRE_APP
 
@@ -24,6 +26,8 @@ def ruta_recurso(*partes):
 
 def identificar_en_barra_de_tareas():
     """Hace que Windows muestre el ícono propio en la barra de tareas (y no el de Python)."""
+    if not plataforma.ES_WINDOWS:
+        return
     try:
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID(ID_APP_WINDOWS)
     except (AttributeError, OSError):
@@ -32,6 +36,12 @@ def identificar_en_barra_de_tareas():
 
 def avisar_error_de_arranque():
     mensaje = f"La calculadora no pudo iniciar.\nEl detalle quedó en:\n{ARCHIVO_ERRORES}"
+    if plataforma.ES_MAC:
+        try:
+            plataforma.avisar_mac(mensaje, NOMBRE_APP)
+        except (OSError, subprocess.SubprocessError):
+            print(mensaje, file=sys.stderr)
+        return
     try:
         ctypes.windll.user32.MessageBoxW(None, mensaje, NOMBRE_APP, 0x10)
     except (AttributeError, OSError):

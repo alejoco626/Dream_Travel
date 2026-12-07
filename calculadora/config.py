@@ -10,6 +10,8 @@ NOMBRE_APP = "Calculadora de viajes D&T"
 
 REPO_GITHUB = "alejoco626/Dream_Travel"
 NOMBRE_INSTALADOR = "Calculadora_Dream_Travel_Setup.exe"
+# En Mac la actualización es un .zip con la app; hay uno para cada tipo de procesador.
+NOMBRE_PAQUETE_MAC = {"arm64": "Calculadora_DT_Mac_AppleSilicon.zip", "x86_64": "Calculadora_DT_Mac_Intel.zip"}
 URL_ULTIMA_VERSION = f"https://api.github.com/repos/{REPO_GITHUB}/releases/latest"
 PREFIJO_DESCARGA = f"https://github.com/{REPO_GITHUB}/releases/download/"
 CARPETA_ACTUALIZACION = os.path.join(tempfile.gettempdir(), "DreamTravel_Calculadora_Update")
@@ -35,6 +37,7 @@ PROPORCION_COSTO = {
     "TRASLADOS / SUPERVISOR": 0.90,
     "VISADOS O PERMISOS": 0.80,
     "MISCELANEOS": 0.80,
+    "GIFT": 1.0,  # regalo para el cliente: sin porcentaje agregado (de momento)
 }
 
 # "total": el monto escrito es el total del grupo (la resta da niños e infantes).
@@ -56,6 +59,7 @@ SERVICIOS_OPCIONALES = (
     "TRASLADOS / SUPERVISOR",
     "VISADOS O PERMISOS",
     "MISCELANEOS",
+    "GIFT",
 )
 # Único servicio que se puede agregar varias veces y en el que niños e
 # infantes son opcionales.
@@ -72,6 +76,7 @@ NOMBRES_SERVICIO = {
     "TRASLADOS / SUPERVISOR": "Traslados / Supervisor",
     "VISADOS O PERMISOS": "Visados o permisos",
     "MISCELANEOS": "Misceláneos",
+    "GIFT": "Gift",
 }
 
 SUBTIPOS_MISCELANEOS = (
@@ -84,6 +89,58 @@ SUBTIPOS_MISCELANEOS = (
     "Decoración aniversario",
     "Entradas a tours",
 )
+# "Misceláneos" (sin más) se conserva como valor para no romper las cotizaciones ya guardadas;
+# en la lista de la pantalla se ve como "Otro misceláneo".
+ETIQUETA_MISCELANEO_GENERAL = "Otro misceláneo"
+
+# --- Catálogo: descripción y palabras de referencia ---------------------------
+# Para agregar un servicio nuevo: súmalo a PROPORCION_COSTO, NOMBRES_SERVICIO y
+# SERVICIOS_OPCIONALES (arriba) y descríbelo aquí. La lista se ordena sola de la A a la Z.
+# "referencias" son las palabras con las que también se puede encontrar en el buscador
+# (sinónimos, nombres internos, cómo lo llama el equipo). Se escriben sin importar tildes.
+DESCRIPCION_SERVICIO = {
+    "BOLETOS NETOS": "Boletos de viaje al costo neto. Escribes el total de cada grupo y la calculadora "
+    "resta para sacar lo que paga cada niño e infante. Con el total de boletos se calcula el monto para reservar.",
+    "DISEÑADOR": "Costo del diseñador del viaje, por persona. Se puede escribir directo o abrir el desglose "
+    "(Hotel, Tours y Traslados): el Diseñador suma lo que elijas. En Tours se agregan también las compras "
+    "que no salen en el diseñador, como las entradas. También es la base del Ajuste de diseñador.",
+    "CIRCUITOS": "Circuitos y recorridos organizados. Se captura como los demás servicios: el total de cada grupo.",
+    "CRUCEROS": "Cruceros. Se captura como los demás servicios: el total de cada grupo.",
+    "OPERADOR DIRECTO / JACKELINE": "Servicios que se contratan directamente con el operador. "
+    "Se captura como los demás servicios: el total de cada grupo.",
+    "ENTRADAS EVENTOS": "Entradas a eventos y espectáculos. Se captura como los demás servicios: el total de cada grupo.",
+    "SEGURO DE VIAJE": "Seguro de viaje o asistencia al viajero. Se captura como los demás servicios: el total de cada grupo.",
+    "TRASLADOS / SUPERVISOR": "Traslados (aeropuerto, hotel, ciudad) y servicio de supervisor. "
+    "Se captura como los demás servicios: el total de cada grupo.",
+    "VISADOS O PERMISOS": "Visas, permisos y trámites de viaje. Se captura como los demás servicios: el total de cada grupo.",
+    "MISCELANEOS": "Extras que no entran en otro servicio. Eliges cuál es (asientos, equipaje, decoraciones…) "
+    "y marcas si incluye niños e infantes.",
+    "GIFT": "Regalo o detalle para el cliente. Se captura como los demás servicios: el total de cada grupo. "
+    "No lleva porcentaje agregado: el precio es igual al costo.",
+}
+REFERENCIAS_SERVICIO = {
+    "BOLETOS NETOS": ("boleto", "vuelo", "aereo", "avion", "pasaje", "tiquete", "ticket", "aerolinea"),
+    "DISEÑADOR": ("diseno", "disenador", "itinerario", "armado"),
+    "CIRCUITOS": ("circuito", "tour", "recorrido", "paquete", "excursion"),
+    "CRUCEROS": ("crucero", "barco", "naviera", "cruise", "navegacion"),
+    "OPERADOR DIRECTO / JACKELINE": ("operador", "directo", "jackeline", "mayorista", "proveedor"),
+    "ENTRADAS EVENTOS": ("entrada", "evento", "concierto", "show", "espectaculo", "ticket"),
+    "SEGURO DE VIAJE": ("seguro", "asistencia", "poliza", "cobertura"),
+    "TRASLADOS / SUPERVISOR": ("traslado", "transfer", "transporte", "aeropuerto", "supervisor"),
+    "VISADOS O PERMISOS": ("visa", "visado", "permiso", "tramite", "pasaporte"),
+    "MISCELANEOS": ("miscelaneo", "extra", "adicional", "otros"),
+    "GIFT": ("regalo", "obsequio", "detalle", "cortesia", "presente", "souvenir"),
+}
+REFERENCIAS_MISCELANEO = {
+    "Misceláneos": ("general", "otro", "varios", "extra"),
+    "Asientos": ("asiento", "butaca", "seleccion", "ventana", "pasillo"),
+    "Equipaje": ("maleta", "bolso", "bulto", "peso", "extra"),
+    "Decoración luna de miel": ("decoracion", "honeymoon", "romantica", "pareja", "novios"),
+    "Decoración pedida de mano": ("decoracion", "propuesta", "compromiso", "anillo", "romantica"),
+    "Decoración cumpleaños": ("decoracion", "fiesta", "celebracion", "globos"),
+    "Decoración aniversario": ("decoracion", "celebracion", "pareja", "romantica"),
+    "Entradas a tours": ("entrada", "tour", "excursion", "actividad", "ticket"),
+}
 
 # --- Tipos de persona -----------------------------------------------------
 ADULTOS = "ADULTOS"
@@ -98,8 +155,8 @@ EDADES_TIPO = {
 }
 
 # Repartir monto: cuánto "pesa" cada persona al dividir el total de un servicio.
-# Ej.: con 2 adultos, 2 niños y 1 infante hay 2 + 1.5 + 0.15 = 3.65 partes.
-PESOS_REPARTO = {ADULTOS: 1.0, NINOS: 0.75, INFANTES: 0.15}
+# Ej.: con 2 adultos, 2 niños y 1 infante hay 2 + 1.3 + 0.15 = 3.45 partes.
+PESOS_REPARTO = {ADULTOS: 1.0, NINOS: 0.65, INFANTES: 0.15}
 REPARTIR_POR_DEFECTO = False  # True: la calculadora abre con el interruptor encendido
 
 # Cada servicio se captura en tres montos acumulados:

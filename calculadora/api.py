@@ -19,9 +19,10 @@ import subprocess
 import sys
 import threading
 import traceback
+import unicodedata
 from datetime import date, datetime
 
-from . import actualizador, fechas, historial, novedades
+from . import actualizador, fechas, historial, novedades, plataforma
 from .calculo import (
     CLAVE_TOTAL,
     costos_cotizados,
@@ -41,7 +42,9 @@ from .config import (
     CLAVE_ADULTOS_NINOS,
     CLAVE_ADULTOS_NINOS_INFANTES,
     CLAVES_MONTO,
+    DESCRIPCION_SERVICIO,
     EDADES_TIPO,
+    ETIQUETA_MISCELANEO_GENERAL,
     INFANTES,
     MODO_CAPTURA,
     MODO_PERSONA,
@@ -53,6 +56,8 @@ from .config import (
     NOMBRES_TIPO,
     PESOS_REPARTO,
     PROPORCION_COSTO,
+    REFERENCIAS_MISCELANEO,
+    REFERENCIAS_SERVICIO,
     REPARTIR_POR_DEFECTO,
     SERVICIO_MISCELANEOS,
     SERVICIOS_FIJOS,
@@ -63,6 +68,7 @@ from .config import (
     VERSION_APP,
 )
 
+SERVICIO_MISCELANEOS_GENERAL = "Misceláneos"  # valor guardado de "Otro misceláneo"
 TITULO_PRESUPUESTO = "PRESUPUESTO PARA ADULTOS Y NIÑOS F1"
 SERVICIO_BOLETOS = "BOLETOS NETOS"
 MAXIMO_PERSONAS = 99
@@ -77,7 +83,7 @@ ENCABEZADOS_DESGLOSE = (
 )
 
 ARCHIVO_ERRORES = os.path.join(
-    os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "DreamTravel", "calculadora_error.log"
+    plataforma.carpeta_registro(), "calculadora_error.log"
 )
 
 
@@ -139,6 +145,14 @@ class MontoInvalido(ValueError):
         self.nombre = nombre
 
 
+def miscelaneo_sin_elegir(servicio):
+    """Un Misceláneos al que todavía no se le eligió cuál es (asientos, equipaje…)."""
+    return (
+        servicio.get("base") == SERVICIO_MISCELANEOS
+        and str(servicio.get("subtipo") or "").strip() not in SUBTIPOS_MISCELANEOS
+    )
+
+
 def nombre_servicio(servicio):
     base = servicio["base"]
     if base == SERVICIO_MISCELANEOS:
@@ -177,6 +191,7 @@ def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False
         MODO_CAPTURA.get(base, MODO_TOTAL),
         montos,
         incluidos,
+        not miscelaneo_sin_elegir(servicio),
     )
 
 
@@ -191,7 +206,12 @@ def capturar_total(indice, servicio, incluidos, cantidades):
     if MODO_CAPTURA.get(base) == MODO_PERSONA:
         monto *= sum(cantidades.get(tipo, 0) for tipo in incluidos)
     return ServicioCapturado(
-        nombre_servicio(servicio), PROPORCION_COSTO[base], MODO_REPARTO, {CLAVE_TOTAL: monto}, incluidos
+        nombre_servicio(servicio),
+        PROPORCION_COSTO[base],
+        MODO_REPARTO,
+        {CLAVE_TOTAL: monto},
+        incluidos,
+        not miscelaneo_sin_elegir(servicio),
     )
 
 
@@ -232,6 +252,28 @@ def resultado_pago(estado):
     )
     resultado["visible"] = True
     return resultado
+
+
+def pago_pendiente(estado):
+    """Las condiciones de pago son obligatorias: o se marca "No reembolsable" o se escriben
+    las dos fechas (bien escritas). Devuelve None si todo está listo; si no, el campo y el motivo."""
+    estado = estado or {}
+    if estado.get("no_reembolsable"):
+        return None
+    if not str(estado.get("fecha_viaje") or "").strip():
+        return {
+            "campo": "viaje",
+            "mensaje": "Falta la fecha de viaje. Las condiciones de pago son obligatorias: escribe las fechas o marca «No reembolsable».",
+        }
+    if not str(estado.get("fecha_cancelacion") or "").strip():
+        return {
+            "campo": "cancelacion",
+            "mensaje": "Falta la fecha de cancelación del hotel. Las condiciones de pago son obligatorias: escríbela o marca «No reembolsable».",
+        }
+    resultado = resultado_pago(estado)
+    if resultado["tono"] == "error":
+        return {"campo": resultado.get("campo"), "mensaje": resultado["texto"]}
+    return None
 
 
 def filas_desglose(presupuesto):
@@ -342,6 +384,19 @@ def avisos_de_cotizacion(capturados, cantidades):
     personas que sale más barata que la anterior, o un menor que paga más que un mayor."""
     avisos = []
     for indice, servicio in enumerate(capturados):
+        if not servicio.elegido:
+            clave = next((clave for clave, monto in servicio.montos.items() if monto > 0), None)
+            if clave:
+                avisos.append(
+                    {
+                        "fila": indice,
+                        "clave": None,
+                        "campo": "subtipo",  # se marca la lista de Misceláneos, no el monto
+                        "mensaje": "Ya escribiste un monto, pero el misceláneo aún no ha sido escogido: "
+                        "elige cuál es en la lista de la izquierda.",
+                    }
+                )
+            continue
         if servicio.modo == MODO_REPARTO:
             continue
         tipos = [t for t in TIPOS_PERSONA if t in servicio.tipos_incluidos and cantidades.get(t, 0) > 0]
@@ -538,7 +593,10 @@ def resumen_historial(datos):
 
 
 def abrir_en_windows(destino):
-    if hasattr(os, "startfile"):
+    """Abre una carpeta, un archivo o un enlace (el nombre viene de cuando solo existía Windows)."""
+    if plataforma.ES_MAC:
+        plataforma.abrir_mac(destino)
+    elif hasattr(os, "startfile"):
         os.startfile(destino)  # noqa: S606 - ruta o enlace ya validados
     else:
         import webbrowser
@@ -561,18 +619,40 @@ def configuracion_inicial():
                 "nombre": NOMBRES_SERVICIO[base],
                 "por_persona": MODO_CAPTURA.get(base) == MODO_PERSONA,
                 "fijo": base in SERVICIOS_FIJOS,
+                "descripcion": DESCRIPCION_SERVICIO.get(base, ""),
+                "referencias": list(REFERENCIAS_SERVICIO.get(base, ())),
             }
             for base in SERVICIOS_FIJOS + SERVICIOS_OPCIONALES
         },
         "fijos": list(SERVICIOS_FIJOS),
-        "opcionales": list(SERVICIOS_OPCIONALES),
+        "opcionales": sorted(SERVICIOS_OPCIONALES, key=lambda base: clave_alfabetica(NOMBRES_SERVICIO[base])),
         "miscelaneos": SERVICIO_MISCELANEOS,
-        "subtipos_miscelaneos": list(SUBTIPOS_MISCELANEOS),
+        "subtipos_miscelaneos": sorted(SUBTIPOS_MISCELANEOS, key=clave_alfabetica),
+        "opciones_miscelaneos": opciones_miscelaneos(),
         "claves_monto": list(CLAVES_MONTO),
         "repartir_por_defecto": REPARTIR_POR_DEFECTO,
         "pesos_reparto": {tipo: PESOS_REPARTO[tipo] for tipo in TIPOS_PERSONA},
         "tipo_cambio": TIPO_CAMBIO_GTQ,
     }
+
+
+def clave_alfabetica(texto):
+    """Orden de la A a la Z sin que las tildes ni las mayúsculas cuenten (Ñ después de N)."""
+    descompuesto = unicodedata.normalize("NFD", str(texto).casefold())
+    return "".join(letra for letra in descompuesto if not unicodedata.combining(letra))
+
+
+def opciones_miscelaneos():
+    """Opciones de la lista de Misceláneos, de la A a la Z: valor guardado, nombre visible y palabras de referencia."""
+    opciones = [
+        {
+            "valor": subtipo,
+            "etiqueta": ETIQUETA_MISCELANEO_GENERAL if subtipo == SERVICIO_MISCELANEOS_GENERAL else subtipo,
+            "referencias": list(REFERENCIAS_MISCELANEO.get(subtipo, ())),
+        }
+        for subtipo in SUBTIPOS_MISCELANEOS
+    ]
+    return sorted(opciones, key=lambda opcion: clave_alfabetica(opcion["etiqueta"]))
 
 
 def notas_de_novedades():
@@ -619,6 +699,9 @@ MAXIMO_TEXTO_COPIADO = 60
 
 
 def copiar_texto_portapapeles(texto):
+    if plataforma.ES_MAC:
+        plataforma.copiar_texto_mac(texto)
+        return
     import win32clipboard
 
     win32clipboard.OpenClipboard()
@@ -629,7 +712,45 @@ def copiar_texto_portapapeles(texto):
         win32clipboard.CloseClipboard()
 
 
+def leer_texto_portapapeles():
+    if plataforma.ES_MAC:
+        return plataforma.leer_texto_mac()
+    import win32clipboard
+
+    win32clipboard.OpenClipboard()
+    try:
+        if not win32clipboard.IsClipboardFormatAvailable(win32clipboard.CF_UNICODETEXT):
+            return ""
+        return win32clipboard.GetClipboardData(win32clipboard.CF_UNICODETEXT) or ""
+    finally:
+        win32clipboard.CloseClipboard()
+
+
+MARCA_DATOS = "CALCULADORA-DT v1"
+MAXIMO_DATOS_COPIADOS = 400_000
+
+
+def datos_a_texto(estado):
+    """Texto que se copia para pasar una cotización a otra calculadora."""
+    return f"{MARCA_DATOS}\n{json.dumps(limpiar_estado(estado), ensure_ascii=False)}"
+
+
+def texto_a_datos(texto):
+    """Lo contrario de datos_a_texto. Lanza ValueError si el texto no son datos de la calculadora."""
+    texto = str(texto or "").strip()
+    if not texto.startswith(MARCA_DATOS):
+        raise ValueError("Lo copiado no son datos de la calculadora. Primero usa «Copiar datos» en la otra.")
+    try:
+        estado = json.loads(texto[len(MARCA_DATOS):])
+    except ValueError:
+        raise ValueError("Los datos copiados están incompletos o dañados.") from None
+    return limpiar_estado(estado)
+
+
 def copiar_imagen_portapapeles(imagen):
+    if plataforma.ES_MAC:
+        plataforma.copiar_imagen_mac(imagen)
+        return
     import win32clipboard
 
     salida = io.BytesIO()
@@ -721,6 +842,12 @@ class Api:
         return calcular_estado(estado)
 
     @con_registro
+    def revisar_pago(self, estado):
+        """Para guardar y tomar capturas: {"ok": True} o el campo y el motivo de lo que falta."""
+        pendiente = pago_pendiente(estado)
+        return {"ok": True} if pendiente is None else {"ok": False, **pendiente}
+
+    @con_registro
     def formatear_monto(self, texto):
         return formatear_monto(texto)
 
@@ -775,6 +902,34 @@ class Api:
             return {"ok": False, "mensaje": f"No se pudo copiar.\n{error}"}
         return {"ok": True}
 
+    @con_registro
+    def copiar_datos(self, estado):
+        """Copia toda la cotización como texto, para pegarla en otra calculadora abierta."""
+        try:
+            texto = datos_a_texto(estado)
+            copiar_texto_portapapeles(texto)
+        except ValueError as error:
+            return {"ok": False, "mensaje": str(error)}
+        except Exception as error:  # portapapeles de Windows ocupado
+            registrar_error(traceback.format_exc())
+            return {"ok": False, "mensaje": f"No se pudo copiar.\n{error}"}
+        return {"ok": True}
+
+    @con_registro
+    def pegar_datos(self):
+        """Lee del portapapeles una cotización copiada con copiar_datos."""
+        try:
+            texto = leer_texto_portapapeles()
+        except Exception as error:
+            registrar_error(traceback.format_exc())
+            return {"ok": False, "mensaje": f"No se pudo leer el portapapeles.\n{error}"}
+        if len(texto) > MAXIMO_DATOS_COPIADOS:
+            return {"ok": False, "mensaje": "Lo copiado es demasiado grande para ser una cotización."}
+        try:
+            return {"ok": True, "estado": texto_a_datos(texto)}
+        except ValueError as error:
+            return {"ok": False, "mensaje": str(error)}
+
     # -- historial ----------------------------------------------------------
     @con_registro
     def historial_resumen(self):
@@ -786,6 +941,9 @@ class Api:
 
     @con_registro
     def preparar_guardado(self, estado):
+        pendiente = pago_pendiente(estado)
+        if pendiente is not None:
+            return {"ok": False, "pago": True, **pendiente}
         return resumen_cotizacion(estado)
 
     @con_registro
@@ -799,6 +957,9 @@ class Api:
             estado = limpiar_estado(datos.get("estado"))
         except ValueError as error:
             return {"ok": False, "mensaje": str(error)}
+        pendiente = pago_pendiente(estado)
+        if pendiente is not None:
+            return {"ok": False, "pago": True, **pendiente}
         resumen = resumen_cotizacion(estado)
         if not resumen["ok"]:
             return resumen
@@ -885,6 +1046,8 @@ class Api:
     def _mostrar_en_carpeta(self, ruta):
         if os.name == "nt":
             subprocess.Popen(["explorer", "/select,", os.path.normpath(ruta)])  # noqa: S603,S607
+        elif plataforma.ES_MAC:
+            plataforma.mostrar_en_carpeta_mac(ruta)
         else:
             abrir_en_windows(os.path.dirname(ruta))
 
@@ -934,8 +1097,11 @@ class Api:
         if descarga is None or descarga.resultado is None or descarga.resultado[0] != "listo":
             return {"ok": False, "mensaje": "La actualización todavía no se ha descargado."}
         try:
-            actualizador.lanzar_instalador(descarga.resultado[1], descarga.info["sha256"])
-        except (OSError, ValueError) as error:
+            if plataforma.ES_MAC:
+                actualizador.lanzar_actualizacion_mac(descarga.resultado[1], descarga.info["sha256"])
+            else:
+                actualizador.lanzar_instalador(descarga.resultado[1], descarga.info["sha256"])
+        except (OSError, ValueError, subprocess.SubprocessError) as error:
             return {"ok": False, "mensaje": f"No se pudo instalar la actualización.\n{error}"}
         if self._ventana is not None:
             threading.Timer(0.2, self._ventana.destroy).start()

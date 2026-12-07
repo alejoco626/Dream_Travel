@@ -1,6 +1,6 @@
 # Calculadora de viajes D&T
 
-Aplicación de escritorio (Windows) para armar presupuestos de viaje para adultos,
+Aplicación de escritorio (Windows y Mac) para armar presupuestos de viaje para adultos,
 niños e infantes. Calcula el PVP por persona, el precio con descuento por pago
 único en efectivo, el total en dólares y quetzales, la fecha de pago y el monto para reservar.
 
@@ -39,7 +39,32 @@ Todo queda en `Documentos\Calculadora D&T`:
   `Historial\Meses anteriores`). Si el Excel falla, no se borra nada y se reintenta al abrir.
 
 Si la calculadora no abre, el detalle del error queda en
-`%LOCALAPPDATA%\DreamTravel\calculadora_error.log`.
+`%LOCALAPPDATA%\DreamTravel\calculadora_error.log` (Windows) o en
+`~/Library/Logs/DreamTravel/calculadora_error.log` (Mac).
+
+## Instalar en Mac
+
+Funciona en macOS 13 (Ventura) o más nuevo, con procesador Apple (M1 en adelante) o Intel.
+Abre la app **Terminal** (Launchpad › Otros › Terminal), pega esta línea y pulsa Enter:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/alejoco626/Dream_Travel/main/instalar_mac.sh | bash
+```
+
+Descarga la última versión, la instala en *Aplicaciones* y la abre. Con este comando macOS no
+muestra avisos de seguridad. Para actualizar, la calculadora ofrece la actualización sola al
+abrirla; el mismo comando también sirve para reinstalar.
+
+Si prefieres descargar a mano `Calculadora_DT_Mac_AppleSilicon.zip` (o `_Intel.zip`) desde
+*Releases*: descomprime, arrastra la app a *Aplicaciones* y ábrela. La primera vez macOS la
+bloquea porque no está notarizada por Apple (eso requiere una cuenta de pago): ve a
+*Ajustes del Sistema › Privacidad y seguridad*, baja hasta el aviso de la calculadora y pulsa
+**Abrir de todos modos**. Solo se hace una vez.
+
+Cada Mac usa el archivo de su procesador: en el menú  › *Acerca de este Mac* dice
+"Chip Apple M…" (Apple Silicon) o "Procesador Intel".
+
+En Mac los atajos usan ⌘ en lugar de Ctrl (el del historial es Ctrl+H, porque ⌘H lo usa macOS).
 
 ## Desarrollo
 
@@ -73,8 +98,12 @@ La vista previa sirve para cambiar el diseño sin compilar: edita los archivos d
 | `calculadora/web/vendor/` | html2canvas (captura) y la fuente Inter, con sus licencias |
 | `herramientas/vista_previa.py` | Vista previa en el navegador, sin pywebview |
 | `icono_calculadora.ico` | Ícono de la app (16 a 256 px) |
-| `instalador.iss` | Instalador de Inno Setup |
-| `poner_version.py` | Escribe la versión del release en `config.py` |
+| `calculadora/plataforma.py` | Lo que cambia entre Windows y Mac: portapapeles, abrir carpetas y avisos |
+| `instalador.iss` | Instalador de Inno Setup (Windows) |
+| `instalar_mac.sh` | Instalador de un solo comando para Mac |
+| `icono_calculadora.icns` | Ícono de la app de Mac |
+| `version_info.template` | Datos del `.exe` (empresa, producto, versión) para Windows |
+| `poner_version.py` | Escribe la versión del release en `config.py` y en los datos del `.exe` |
 | `tests/` | Pruebas automáticas |
 
 ## Publicar una versión
@@ -84,5 +113,23 @@ Antes de publicar, agrega las notas de la versión en `calculadora/novedades.py`
 
 Crea un release con una etiqueta nueva (por ejemplo `v1.0.9`). GitHub Actions
 ejecuta las pruebas, compila el `.exe` con PyInstaller, comprueba que abre, arma el
-instalador con Inno Setup y lo adjunta al release. Los equipos con la calculadora
-instalada ofrecen la actualización al abrirla.
+instalador con Inno Setup y lo adjunta al release. En paralelo, dos trabajos de macOS
+(Apple Silicon e Intel) compilan la app, la firman de forma local y adjuntan un `.zip`
+cada uno. Los equipos con la calculadora instalada ofrecen la actualización al abrirla.
+
+Si el trabajo de Mac falla, la versión de Windows se publica igual (son trabajos separados).
+
+## Si Windows o el antivirus la marca como sospechosa
+
+Los programas hechos con PyInstaller a veces son un falso positivo en Windows Defender y
+SmartScreen, sobre todo cuando son nuevos y no tienen firma de pago. Lo que ya se hace para
+reducirlo: carpeta en vez de un solo `.exe`, sin UPX, datos completos de empresa y versión en
+el `.exe` y en el instalador. Si aun así aparece un aviso:
+
+1. Entra a <https://www.microsoft.com/wdsi/filesubmission>, elige *Software developer*, sube el
+   instalador (`Calculadora_Dream_Travel_Setup.exe`) e indica que es un falso positivo. Es gratis
+   y Microsoft suele responder en pocos días.
+2. En SmartScreen, *Más información › Ejecutar de todas formas*.
+3. Firmar el instalador con un certificado quita el aviso de raíz. Gratis solo existe
+   [SignPath Foundation](https://signpath.org/), que pide proyecto de código abierto con
+   licencia aprobada por OSI; los demás certificados son de pago.

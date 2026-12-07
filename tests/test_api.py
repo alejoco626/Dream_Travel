@@ -115,7 +115,7 @@ class PruebaCalculo(unittest.TestCase):
     @mock.patch.object(api, "hoy", lambda: __import__("datetime").date(2026, 9, 1))
     def test_fecha_de_pago(self):
         pago = api.calcular_estado(escenario())["pago"]
-        self.assertIn("Escribe las dos fechas", pago["texto"])
+        self.assertIn("escribe las dos fechas", pago["texto"])
         pago = api.calcular_estado(escenario(fecha_viaje="20/12/2026", fecha_cancelacion="01/10/2026"))["pago"]
         self.assertEqual((pago["texto"], pago["tono"]), ("Fecha de pago: 20/11/2026", "exito"))
         pago = api.calcular_estado(escenario(fecha_viaje="20/12/2026", fecha_cancelacion="01/12/2026"))["pago"]
@@ -203,6 +203,65 @@ class PruebaCalculo(unittest.TestCase):
         self.assertFalse(api.formatear_monto("1e999")["valido"])
 
 
+class PruebaCatalogo(unittest.TestCase):
+    def test_listas_ordenadas_de_la_a_a_la_z(self):
+        config = api.Api().inicio()
+        nombres = [config["servicios"][base]["nombre"] for base in config["opcionales"]]
+        self.assertEqual(nombres, sorted(nombres, key=api.clave_alfabetica))
+        etiquetas = [opcion["etiqueta"] for opcion in config["opciones_miscelaneos"]]
+        self.assertEqual(etiquetas, sorted(etiquetas, key=api.clave_alfabetica))
+        self.assertEqual(set(config["subtipos_miscelaneos"]), {o["valor"] for o in config["opciones_miscelaneos"]})
+
+    def test_tildes_y_mayusculas_no_cambian_el_orden(self):
+        self.assertEqual(sorted(["Éxito", "Zeta", "avión", "Beta"], key=api.clave_alfabetica), ["avión", "Beta", "Éxito", "Zeta"])
+
+    def test_cada_servicio_tiene_descripcion_y_sin_porcentajes(self):
+        config = api.Api().inicio()
+        for base, datos in config["servicios"].items():
+            self.assertTrue(datos["descripcion"], base)
+            self.assertTrue(datos["referencias"], base)
+            self.assertNotIn("porcentaje", datos)  # los porcentajes no se muestran en las especificaciones
+            self.assertNotIn("%", datos["descripcion"], base)
+
+    def test_el_valor_antiguo_sigue_siendo_valido(self):
+        # Las negociaciones guardadas usan "Misceláneos" como valor; en pantalla se ve "Otro misceláneo".
+        opciones = {o["valor"]: o["etiqueta"] for o in api.Api().inicio()["opciones_miscelaneos"]}
+        self.assertEqual(opciones["Misceláneos"], "Otro misceláneo")
+
+
+class PruebaMiscelaneoSinElegir(unittest.TestCase):
+    def avisos(self, subtipo, monto="100", **cambios):
+        estado = escenario(
+            servicios=[servicio("MISCELANEOS", monto, monto, monto, subtipo, {"NIÑOS": True, "INFANTES": True})],
+            **cambios,
+        )
+        return api.calcular_estado(estado)["avisos"]
+
+    def test_avisa_si_hay_monto_y_no_se_eligio(self):
+        for subtipo in (None, "", "   ", "Cualquier cosa"):
+            avisos = self.avisos(subtipo)
+            self.assertEqual(len(avisos), 1, subtipo)
+            self.assertEqual((avisos[0]["fila"], avisos[0]["campo"]), (0, "subtipo"))
+            self.assertIn("aún no ha sido escogido", avisos[0]["mensaje"])
+
+    def test_no_avisa_si_se_eligio_o_no_hay_monto(self):
+        self.assertEqual(self.avisos("Equipaje"), [])
+        self.assertEqual(self.avisos("Misceláneos"), [])
+        self.assertEqual(self.avisos(None, monto="0"), [])
+
+    def test_avisa_tambien_al_repartir(self):
+        estado = escenario(
+            servicios=[{"base": "MISCELANEOS", "subtipo": None, "montos": {"total": "$ 150"}, "incluye": {}}],
+            repartir=True,
+        )
+        avisos = api.calcular_estado(estado)["avisos"]
+        self.assertEqual([(a["fila"], a["campo"]) for a in avisos], [(0, "subtipo")])
+
+    def test_otros_servicios_no_se_ven_afectados(self):
+        mensajes = [a["mensaje"] for a in api.calcular_estado(escenario())["avisos"]]
+        self.assertFalse(any("misceláneo" in mensaje for mensaje in mensajes))
+
+
 class PruebaRepartir(unittest.TestCase):
     """Interruptor "Repartir monto": un total por servicio repartido por pesos."""
 
@@ -224,10 +283,10 @@ class PruebaRepartir(unittest.TestCase):
             self.estado([self.total("BOLETOS NETOS", 2449), self.total("DISEÑADOR", 220)])
         )
         precios = [resultado["por_persona"][t]["pvp"] for t in ("ADULTOS", "NIÑOS", "INFANTES")]
-        self.assertEqual(precios, ["$ 1,156.00", "$ 867.00", "$ 173.00"])
+        self.assertEqual(precios, ["$ 1,223.00", "$ 795.00", "$ 183.00"])
         self.assertEqual(resultado["totales"]["pvp"], "$ 4,219.00")
         self.assertEqual(
-            resultado["reparto"][0], {"ADULTOS": "$ 670.96", "NIÑOS": "$ 503.22", "INFANTES": "$ 100.64"}
+            resultado["reparto"][0], {"ADULTOS": "$ 709.86", "NIÑOS": "$ 461.41", "INFANTES": "$ 106.48"}
         )
         self.assertEqual(resultado["monto_reserva"], "$ 3,061.25")  # 2,449 / 0.80
 
@@ -267,10 +326,10 @@ class PruebaApi(unittest.TestCase):
             publicos,
             [
                 "abrir_carpeta", "abrir_enlace", "abrir_negociacion", "buscar_actualizacion", "calcular",
-                "convertir_moneda", "copiar_captura", "copiar_texto", "descargar_actualizacion", "estado_descarga",
+                "convertir_moneda", "copiar_captura", "copiar_datos", "copiar_texto", "descargar_actualizacion", "estado_descarga",
                 "exportar_historial", "formatear_monto", "guardar_negociacion", "historial_resumen", "inicio",
-                "instalar_actualizacion", "listo", "preparar_guardado", "quitar_negociacion",
-                "registrar_error_pagina", "revisar_enlace",
+                "instalar_actualizacion", "listo", "pegar_datos", "preparar_guardado", "quitar_negociacion",
+                "registrar_error_pagina", "revisar_enlace", "revisar_pago",
             ],
         )
 
@@ -397,3 +456,98 @@ class PruebaPaginaWeb(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PruebaPagoObligatorio(unittest.TestCase):
+    """Las condiciones de pago son obligatorias para guardar y tomar capturas."""
+
+    def estado(self, **extra):
+        base = {
+            "personas": {"ADULTOS": "2"},
+            "servicios": [{"base": "BOLETOS NETOS", "montos": {"adultos": "1000"}}],
+        }
+        return {**base, **extra}
+
+    def test_sin_nada_pide_primero_la_fecha_de_viaje(self):
+        pendiente = api.pago_pendiente(self.estado())
+        self.assertEqual(pendiente["campo"], "viaje")
+        self.assertIn("obligatorias", pendiente["mensaje"])
+
+    def test_con_viaje_pide_la_cancelacion(self):
+        anio = api.hoy().year + 1
+        pendiente = api.pago_pendiente(self.estado(fecha_viaje=f"10/10/{anio}"))
+        self.assertEqual(pendiente["campo"], "cancelacion")
+
+    def test_no_reembolsable_no_pide_fechas(self):
+        self.assertIsNone(api.pago_pendiente(self.estado(no_reembolsable=True)))
+
+    def test_con_las_dos_fechas_buenas_esta_listo(self):
+        anio = api.hoy().year + 1
+        estado = self.estado(fecha_viaje=f"10/10/{anio}", fecha_cancelacion=f"01/09/{anio}")
+        self.assertIsNone(api.pago_pendiente(estado))
+        self.assertEqual(api.Api().revisar_pago(estado), {"ok": True})
+
+    def test_una_fecha_con_error_tambien_bloquea(self):
+        anio = api.hoy().year + 1
+        estado = self.estado(fecha_viaje=f"31/02/{anio}", fecha_cancelacion=f"01/09/{anio}")
+        self.assertEqual(api.pago_pendiente(estado)["campo"], "viaje")
+
+    def test_guardar_exige_las_condiciones(self):
+        respuesta = api.Api().preparar_guardado(self.estado())
+        self.assertFalse(respuesta["ok"])
+        self.assertTrue(respuesta["pago"])
+        self.assertEqual(respuesta["campo"], "viaje")
+        guardado = api.Api().guardar_negociacion({"enlace": "https://x.com/1", "estado": self.estado()})
+        self.assertFalse(guardado["ok"])
+        self.assertTrue(guardado["pago"])
+
+
+class PruebaGift(unittest.TestCase):
+    def test_gift_no_lleva_porcentaje_agregado(self):
+        from calculadora.config import PROPORCION_COSTO, SERVICIOS_OPCIONALES
+
+        self.assertEqual(PROPORCION_COSTO["GIFT"], 1.0)
+        self.assertIn("GIFT", SERVICIOS_OPCIONALES)
+        resultado = api.calcular_estado(
+            {"personas": {"ADULTOS": "1"}, "servicios": [{"base": "GIFT", "montos": {"adultos": "45.5"}}], "redondear": False}
+        )
+        self.assertEqual(resultado["por_persona"]["ADULTOS"]["pvp"], "$ 45.50")
+
+
+class PruebaCopiarDatos(unittest.TestCase):
+    estado = {
+        "personas": {"ADULTOS": "2", "NIÑOS": "0", "INFANTES": "0"},
+        "servicios": [{"base": "BOLETOS NETOS", "montos": {"adultos": "$ 1,575.20"}}],
+        "redondear": True,
+        "no_reembolsable": True,
+        "intruso": "no debe pasar",
+    }
+
+    def test_ida_y_vuelta(self):
+        texto = api.datos_a_texto(self.estado)
+        self.assertTrue(texto.startswith(api.MARCA_DATOS))
+        recuperado = api.texto_a_datos(texto)
+        self.assertEqual(recuperado["servicios"], self.estado["servicios"])
+        self.assertEqual(recuperado["personas"]["ADULTOS"], "2")
+        self.assertNotIn("intruso", recuperado)
+
+    def test_texto_que_no_es_de_la_calculadora(self):
+        for texto in ("", "hola", '{"personas": {}}', api.MARCA_DATOS + "\n{roto"):
+            with self.assertRaises(ValueError):
+                api.texto_a_datos(texto)
+
+    def test_copiar_y_pegar_con_el_portapapeles(self):
+        guardado = {}
+        with mock.patch.object(api, "copiar_texto_portapapeles", lambda t: guardado.update(texto=t)), mock.patch.object(
+            api, "leer_texto_portapapeles", lambda: guardado.get("texto", "")
+        ):
+            self.assertEqual(api.Api().copiar_datos(self.estado), {"ok": True})
+            pegado = api.Api().pegar_datos()
+        self.assertTrue(pegado["ok"])
+        self.assertEqual(pegado["estado"]["servicios"], self.estado["servicios"])
+
+    def test_pegar_sin_datos_explica_que_hacer(self):
+        with mock.patch.object(api, "leer_texto_portapapeles", lambda: "una receta"):
+            respuesta = api.Api().pegar_datos()
+        self.assertFalse(respuesta["ok"])
+        self.assertIn("Copiar datos", respuesta["mensaje"])

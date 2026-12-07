@@ -4,12 +4,31 @@
 "use strict";
 
 (() => {
+  // En Mac el atajo principal es ⌘ (Comando) y no Ctrl; los textos de ayuda se adaptan solos.
+  // Sirven ⌘ y también Ctrl (⌘H lo usa el sistema para ocultar la app: ahí el historial es Ctrl+H).
+  const ES_MAC = /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent || "");
+  const teclaCtrl = (evento) => (ES_MAC ? evento.metaKey || evento.ctrlKey : evento.ctrlKey);
+  const aPlataforma = (texto) =>
+    ES_MAC
+      ? texto.replace(/Ctrl(\s*\+\s*)H\b/g, "⌃$1H").replace(/Ctrl/g, "⌘").replace(/Shift/g, "⇧")
+      : texto;
+
   const CLAVES = ["adultos", "adultos_ninos", "adultos_ninos_infantes"];
+  const CLAVES_TODAS = CLAVES.concat("total");
+  const DISENADOR = "DISEÑADOR";
+  const SECCIONES_DISENADOR = [
+    { id: "hotel", nombre: "Hotel" },
+    { id: "tours", nombre: "Tours (actividades)" },
+    { id: "traslados", nombre: "Traslados" },
+  ];
   const TIPO_DE_CLAVE = { adultos_ninos: "NIÑOS", adultos_ninos_infantes: "INFANTES" };
   const CLASE_COLUMNA = { adultos: "col-adultos", adultos_ninos: "col-ninos", adultos_ninos_infantes: "col-infantes" };
   const NOMBRE_SINGULAR = { ADULTOS: "Adulto", "NIÑOS": "Niño", INFANTES: "Infante" };
   const NOTA_NORMAL = "Monto total de cada grupo · Diseñador: precio por persona";
   const RETARDO_CALCULO_MS = 120;
+  const RETARDO_BUSQUEDA_MS = 220; // espera a que termines de escribir antes de buscar
+  const RETARDO_HUNDIR_MS = 230; // lo que dura la animación al elegir una opción
+  const TEXTO_ELEGIR_MISCELANEO = "Elige un misceláneo";
   const RETARDO_AYUDA_MS = 450;
   const RETARDO_NOVEDADES_MS = 500;
   const RETARDO_ACTUALIZACION_MS = 2500;
@@ -84,6 +103,9 @@
     api = window.pywebview.api;
     config = await api.inicio();
 
+    if (ES_MAC) {
+      $$("[data-ayuda]").forEach((elemento) => (elemento.dataset.ayuda = aPlataforma(elemento.dataset.ayuda)));
+    }
     texto($("#titulo"), config.titulo);
     texto($("#version"), config.version);
     construirPersonas();
@@ -167,7 +189,7 @@
         if (evento.key === "ArrowUp" || evento.key === "ArrowDown") {
           evento.preventDefault();
           cambiarCantidad(entrada, evento.key === "ArrowUp" ? 1 : -1);
-        } else if (evento.key === "Enter" && !evento.ctrlKey) {
+        } else if (evento.key === "Enter" && !teclaCtrl(evento)) {
           evento.preventDefault();
           siguienteCampo(entrada);
         }
@@ -219,6 +241,246 @@
     return activo("NIÑOS") ? "Monto de adultos + niños + infantes" : "Monto de adultos + infantes";
   }
 
+  // ------------------------------------------------- desglose del diseñador
+  function leerNumero(valor) {
+    const limpio = String(valor).replace(/[$,\s]/g, "");
+    if (limpio === "") return 0;
+    return /^-?(\d+\.?\d*|\.\d+)$/.test(limpio) ? Number(limpio) : NaN;
+  }
+
+  function formatoDinero(numero) {
+    return `$ ${numero.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  }
+
+  /** Fila de montos del desglose: usa las mismas columnas que la fila del servicio. */
+  function crearSubFila({ nombre, quitar = null, clase = "" }, alCambiar) {
+    const elemento = crear(`<div class="sub-fila ${clase}"></div>`);
+    const celdaNombre = document.createElement("div");
+    celdaNombre.className = "sub-nombre";
+    celdaNombre.append(nombre);
+    elemento.append(celdaNombre);
+    const entradas = {};
+    const nueva = (clave) => {
+      const entrada = crear('<input class="campo monto" value="$ 0.00" autocomplete="off" />');
+      entrada.dataset.clave = clave;
+      conectarMonto(entrada);
+      entrada.addEventListener("input", alCambiar);
+      entrada.addEventListener("formateado", alCambiar);
+      entradas[clave] = entrada;
+      return entrada;
+    };
+    CLAVES.forEach((clave) => {
+      const celda = crear(`<div class="celda-monto ${CLASE_COLUMNA[clave]}"></div>`);
+      celda.append(nueva(clave));
+      elemento.append(celda);
+    });
+    const celdaTotal = crear('<div class="celda-monto col-total"></div>');
+    celdaTotal.append(nueva("total"));
+    elemento.append(celdaTotal, crear('<div class="col-reparto"></div>'));
+    const celdaQuitar = crear('<div class="celda-quitar"></div>');
+    if (quitar) celdaQuitar.append(quitar);
+    elemento.append(celdaQuitar);
+    return { elemento, entradas };
+  }
+
+  function montosDe(entradas) {
+    const montos = {};
+    CLAVES_TODAS.forEach((clave) => (montos[clave] = entradas[clave].value));
+    return montos;
+  }
+
+  function ponerMontos(entradas, montos) {
+    CLAVES_TODAS.forEach((clave) => {
+      entradas[clave].value = String((montos && montos[clave]) || "$ 0.00");
+      entradas[clave].classList.remove("invalido");
+    });
+  }
+
+  function construirDesglose(fila, elemento, boton, detalle) {
+    const secciones = {};
+    const externas = [];
+    let abierto = false;
+
+    const panel = crear('<div class="desglose"><div class="desglose-interior"></div></div>');
+    const interior = $(".desglose-interior", panel);
+    const alCambiar = () => {
+      actualizarTotales(fila);
+      programarCalculo();
+    };
+
+    const chips = crear('<div class="desglose-chips"><span class="desglose-titulo">El diseñador incluye</span></div>');
+    interior.append(chips);
+
+    SECCIONES_DISENADOR.forEach((definicion) => {
+      const marca = crear(`
+        <label class="casilla pequena">
+          <input type="checkbox" class="oculto-accesible" />
+          <span class="caja"><svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+          ${definicion.nombre}
+        </label>`);
+      marca.dataset.ayuda = `Incluir ${definicion.nombre.toLowerCase()} en el diseñador`;
+      const casilla = $("input", marca);
+      chips.append(marca);
+      const sub = crearSubFila({ nombre: texto(crear('<span class="sub-etiqueta"></span>'), definicion.nombre) }, alCambiar);
+      sub.elemento.hidden = true;
+      const seccion = { ...definicion, casilla, sub, activa: false };
+      secciones[definicion.id] = seccion;
+      interior.append(sub.elemento);
+      casilla.addEventListener("change", () => {
+        activarSeccion(seccion, casilla.checked);
+        alCambiar();
+        if (casilla.checked) sub.entradas[repartiendo() ? "total" : "adultos"].focus();
+      });
+    });
+
+    // Tours: compras que no salen en el diseñador (entradas, guías, almuerzos…).
+    const zonaExternas = crear('<div class="sub-externas" hidden></div>');
+    const zonaLista = crear('<div class="sub-lista"></div>');
+    const agregarExterna = crear(
+      `<div class="sub-agregar"><button type="button" class="boton suave pequeno" data-ayuda="Agrega una compra que no sale en el diseñador, por ejemplo las entradas de una actividad">${icono("i-mas")}<span>Compra fuera del diseñador</span></button></div>`
+    );
+    zonaExternas.append(zonaLista, agregarExterna);
+    secciones.tours.sub.elemento.after(zonaExternas);
+
+    function nuevaExterna(datos = null, enfocar = true) {
+      const concepto = crear('<input class="campo concepto" maxlength="60" placeholder="¿Qué se compró? (ej. entradas)" autocomplete="off" />');
+      concepto.setAttribute("aria-label", "Concepto de la compra fuera del diseñador");
+      const quitar = crear(`<button type="button" class="boton-icono quitar" data-ayuda="Quitar compra" aria-label="Quitar compra">${icono("i-cerrar")}</button>`);
+      const sub = crearSubFila({ nombre: concepto, quitar, clase: "externa" }, alCambiar);
+      const externa = { concepto, sub };
+      externas.push(externa);
+      zonaLista.append(sub.elemento);
+      quitar.addEventListener("click", () => {
+        ocultarAyuda();
+        externas.splice(externas.indexOf(externa), 1);
+        sub.elemento.classList.add("saliendo");
+        setTimeout(() => sub.elemento.remove(), 220);
+        alCambiar();
+        agregarExterna.firstElementChild.focus();
+      });
+      if (datos) {
+        concepto.value = datos.concepto || "";
+        ponerMontos(sub.entradas, datos.montos);
+      }
+      if (enfocar) concepto.focus();
+      return externa;
+    }
+    agregarExterna.firstElementChild.addEventListener("click", () => {
+      nuevaExterna();
+      programarCalculo();
+    });
+
+    function activarSeccion(seccion, activa) {
+      seccion.activa = activa;
+      seccion.casilla.checked = activa;
+      seccion.sub.elemento.hidden = !activa;
+      if (seccion.id === "tours") zonaExternas.hidden = !activa;
+    }
+
+    function filasActivas() {
+      const lista = [];
+      SECCIONES_DISENADOR.forEach(({ id }) => {
+        if (!secciones[id].activa) return;
+        lista.push(secciones[id].sub);
+        if (id === "tours") externas.forEach((externa) => lista.push(externa.sub));
+      });
+      return lista;
+    }
+
+    function resumen() {
+      const nombres = SECCIONES_DISENADOR.filter(({ id }) => secciones[id].activa).map(({ nombre }) => nombre.split(" ")[0]);
+      texto(detalle, nombres.length ? nombres.join(" · ") : "precio por persona");
+    }
+
+    function alternar(valor = !abierto) {
+      abierto = valor;
+      panel.classList.toggle("abierto", abierto);
+      boton.setAttribute("aria-expanded", String(abierto));
+      boton.classList.toggle("abierto", abierto);
+      ocultarAyuda();
+    }
+    boton.addEventListener("click", () => alternar());
+
+    fila.desglose = {
+      panel,
+      hay: () => SECCIONES_DISENADOR.some(({ id }) => secciones[id].activa),
+      filasActivas,
+      resumen,
+      /** Campos que se llenan con Enter: los del desglose mientras haya secciones. */
+      campos() {
+        const claves = repartiendo() ? ["total"] : CLAVES.filter((clave) => !TIPO_DE_CLAVE[clave] || activo(TIPO_DE_CLAVE[clave]));
+        return filasActivas().flatMap((sub) => claves.map((clave) => sub.entradas[clave]));
+      },
+      /** Al cambiar de modo "Repartir monto", cada fila del desglose pasa su monto de una columna a la otra. */
+      cambiarModo(encendido, clave) {
+        [...SECCIONES_DISENADOR.map(({ id }) => secciones[id].sub), ...externas.map((externa) => externa.sub)].forEach((sub) => {
+          const [origen, destino] = encendido ? [sub.entradas[clave], sub.entradas.total] : [sub.entradas.total, sub.entradas[clave]];
+          if (!encendido && textoEditable(sub.entradas[clave].value) === "") return;
+          if (textoEditable(origen.value) !== "") destino.value = origen.value;
+        });
+        actualizarTotales(fila);
+      },
+      leer() {
+        return {
+          abierto,
+          secciones: Object.fromEntries(
+            SECCIONES_DISENADOR.map(({ id }) => [id, { activa: secciones[id].activa, montos: montosDe(secciones[id].sub.entradas) }])
+          ),
+          externas: externas.map((externa) => ({ concepto: externa.concepto.value, montos: montosDe(externa.sub.entradas) })),
+        };
+      },
+      limpiar() {
+        SECCIONES_DISENADOR.forEach(({ id }) => {
+          activarSeccion(secciones[id], false);
+          ponerMontos(secciones[id].sub.entradas, null);
+        });
+        externas.splice(0).forEach((externa) => externa.sub.elemento.remove());
+        alternar(false);
+        resumen();
+        actualizarTotales(fila);
+      },
+      cargar(datos) {
+        this.limpiar();
+        if (!datos || typeof datos !== "object") return;
+        SECCIONES_DISENADOR.forEach(({ id }) => {
+          const guardada = (datos.secciones || {})[id];
+          if (!guardada) return;
+          activarSeccion(secciones[id], Boolean(guardada.activa));
+          ponerMontos(secciones[id].sub.entradas, guardada.montos);
+        });
+        (datos.externas || []).forEach((externa) => nuevaExterna(externa, false));
+        alternar(Boolean(datos.abierto));
+        actualizarTotales(fila);
+      },
+    };
+    elemento.append(panel);
+  }
+
+  /** El monto del Diseñador es la suma de lo que se captura en el desglose. */
+  function actualizarTotales(fila) {
+    const desglose = fila.desglose;
+    if (!desglose) return;
+    const hay = desglose.hay();
+    const activas = hay ? desglose.filasActivas() : [];
+    CLAVES_TODAS.forEach((clave) => {
+      const principal = fila.entradas[clave];
+      principal.readOnly = hay;
+      principal.tabIndex = hay ? -1 : 0;
+      principal.classList.toggle("calculado", hay);
+      principal.parentElement.dataset.ayuda = hay ? "Total del desglose: se calcula solo con Hotel, Tours y Traslados" : "";
+      if (!hay) return;
+      let suma = 0;
+      let invalido = null;
+      activas.forEach((sub) => {
+        const valor = leerNumero(sub.entradas[clave].value);
+        if (Number.isNaN(valor)) invalido = invalido ?? sub.entradas[clave].value;
+        else suma += valor;
+      });
+      principal.value = invalido !== null ? invalido : formatoDinero(Math.round(suma * 100) / 100);
+    });
+    desglose.resumen();
+  }
+
   function agregarFila(base, { enfocar = true, animar = true, calcular: recalcular = true } = {}) {
     const info = config.servicios[base];
     const fila = { id: siguienteId++, base, fijo: info.fijo, entradas: {}, marcas: {}, subtipo: null };
@@ -226,12 +488,46 @@
     if (!animar) elemento.style.animation = "none";
 
     const celdaNombre = document.createElement("div");
-    if (esMiscelaneos(fila)) {
-      const selector = crear('<select class="selector" aria-label="Tipo de misceláneo"></select>');
-      config.subtipos_miscelaneos.forEach((subtipo) => selector.append(new Option(subtipo, subtipo)));
-      selector.addEventListener("change", () => programarCalculo());
-      fila.subtipo = selector;
-      celdaNombre.append(selector);
+    let botonDiseno = null;
+    let detalleDiseno = null;
+    if (base === DISENADOR) {
+      botonDiseno = crear(
+        `<button type="button" class="selector-boton" aria-haspopup="true" aria-expanded="false"
+           data-ayuda="Abre el desglose: Hotel, Tours (actividades) y Traslados. El Diseñador suma lo que elijas."><span class="etiqueta"></span>${icono("i-chevron")}</button>`
+      );
+      texto($(".etiqueta", botonDiseno), info.nombre);
+      detalleDiseno = texto(crear('<div class="detalle"></div>'), "precio por persona");
+      celdaNombre.append(botonDiseno, detalleDiseno);
+    } else if (esMiscelaneos(fila)) {
+      const boton = crear(
+        `<button type="button" class="selector-boton sin-elegir" aria-haspopup="listbox" aria-expanded="false" aria-label="Tipo de misceláneo"
+           data-ayuda="Elige qué misceláneo es: asientos, equipaje, decoraciones…"><span class="etiqueta"></span>${icono("i-chevron")}</button>`
+      );
+      const etiqueta = $(".etiqueta", boton);
+      let valor = "";
+      // fila.subtipo.value funciona como el valor de un campo: se lee al calcular y se escribe al reabrir una cotización.
+      fila.subtipo = {
+        get value() {
+          return valor;
+        },
+        set value(nuevo) {
+          const opcion = config.opciones_miscelaneos.find((o) => o.valor === nuevo);
+          valor = opcion ? opcion.valor : "";
+          texto(etiqueta, opcion ? opcion.etiqueta : TEXTO_ELEGIR_MISCELANEO);
+          boton.classList.toggle("sin-elegir", !opcion);
+          if (opcion) boton.classList.remove("alerta");
+        },
+      };
+      fila.subtipo.value = "";
+      fila.selector = boton;
+      boton.addEventListener("click", () => abrirSelectorMiscelaneo(fila));
+      boton.addEventListener("keydown", (evento) => {
+        if (evento.key === "ArrowDown" && !(flotante && flotante.ancla === boton)) {
+          evento.preventDefault();
+          abrirSelectorMiscelaneo(fila);
+        }
+      });
+      celdaNombre.append(boton);
     } else {
       celdaNombre.append(texto(crear('<div class="nombre-servicio"></div>'), info.nombre));
       if (info.por_persona) celdaNombre.append(texto(crear('<div class="detalle"></div>'), "precio por persona"));
@@ -310,6 +606,7 @@
       celdaQuitar.append(quitar);
     }
     elemento.append(celdaQuitar);
+    if (base === DISENADOR) construirDesglose(fila, elemento, botonDiseno, detalleDiseno);
     // Al salir de la fila se muestran los avisos que se habían guardado mientras se escribía.
     elemento.addEventListener("focusout", () =>
       setTimeout(() => {
@@ -321,7 +618,13 @@
     filas.push(fila);
     $("#cuerpo-servicios").append(elemento);
     actualizarFila(fila);
-    if (enfocar) camposEditables(fila)[0].focus();
+    if (enfocar && esMiscelaneos(fila)) {
+      // La fila entra con una animación corta: la lista se abre cuando ya está en su lugar.
+      fila.selector.focus();
+      setTimeout(() => filas.includes(fila) && abrirSelectorMiscelaneo(fila), 180);
+    } else if (enfocar) {
+      camposEditables(fila)[0].focus();
+    }
     if (recalcular) programarCalculo();
     return fila;
   }
@@ -388,6 +691,7 @@
         destino.classList.remove("invalido");
       }
     });
+    filas.forEach((fila) => fila.desglose && fila.desglose.cambiarModo(encendido, clave));
     ocultarAyuda();
     if (recalcular) calcular(false);
   }
@@ -402,12 +706,23 @@
     filas.forEach(actualizarFila);
     $$("#por-persona .bloque-tipo").forEach((bloque) => {
       const visible = activo(bloque.dataset.tipo);
-      if (visible && bloque.classList.contains("oculto")) {
-        bloque.classList.remove("oculto");
+      const yaVisible = !bloque.classList.contains("oculto") && !bloque.classList.contains("saliendo");
+      if (visible === yaVisible) return;
+      clearTimeout(bloque._temporizador);
+      if (visible) {
+        bloque.classList.remove("oculto", "saliendo");
+        void bloque.offsetWidth; // reinicia la animación si venía saliendo
         bloque.classList.add("entrando");
-        setTimeout(() => bloque.classList.remove("entrando"), 250);
-      } else if (!visible) {
-        bloque.classList.add("oculto");
+        bloque._temporizador = setTimeout(() => bloque.classList.remove("entrando"), 320);
+      } else if (primeraVez) {
+        bloque.classList.add("oculto"); // al abrir el programa no hay nada que animar
+      } else {
+        bloque.classList.remove("entrando");
+        bloque.classList.add("saliendo");
+        bloque._temporizador = setTimeout(() => {
+          bloque.classList.remove("saliendo");
+          bloque.classList.add("oculto");
+        }, 240);
       }
     });
   }
@@ -443,6 +758,7 @@
     } else {
       entrada.classList.add("invalido");
     }
+    entrada.dispatchEvent(new Event("formateado"));
   }
 
   function conectarMonto(entrada, alEnfocar, alSalir, permitirVacio = false) {
@@ -460,7 +776,7 @@
       programarCalculo();
     });
     entrada.addEventListener("keydown", (evento) => {
-      if (evento.key === "Enter" && !evento.ctrlKey) {
+      if (evento.key === "Enter" && !teclaCtrl(evento)) {
         evento.preventDefault();
         siguienteCampo(entrada);
       }
@@ -468,6 +784,10 @@
   }
 
   function camposEditables(fila) {
+    if (fila.desglose && fila.desglose.hay()) {
+      const campos = fila.desglose.campos();
+      if (campos.length) return campos;
+    }
     if (repartiendo()) return [fila.entradas.total];
     return CLAVES.filter((clave) => {
       const tipo = TIPO_DE_CLAVE[clave];
@@ -503,25 +823,28 @@
   // ------------------------------------------------------- menú y calendario
   function abrirFlotante(elemento, ancla) {
     cerrarFlotante(true);
+    ocultarAyuda();
     document.body.append(elemento);
     const caja = ancla.getBoundingClientRect();
     const alto = elemento.offsetHeight;
     const ancho = elemento.offsetWidth;
-    let arriba = caja.bottom + 6;
-    if (arriba + alto > window.innerHeight - 8) {
-      arriba = Math.max(8, caja.top - alto - 6);
-      elemento.style.transformOrigin = "bottom left";
-    }
     const izquierda = Math.min(caja.left, window.innerWidth - ancho - 8);
-    elemento.style.top = `${arriba}px`;
     elemento.style.left = `${Math.max(8, izquierda)}px`;
+    if (caja.bottom + 6 + alto > window.innerHeight - 8 && caja.top - alto - 6 >= 8) {
+      // Se abre hacia arriba y se ancla por abajo: si la lista se encoge al buscar, no se despega del botón.
+      elemento.style.bottom = `${window.innerHeight - caja.top + 6}px`;
+      elemento.style.transformOrigin = "bottom left";
+    } else {
+      elemento.style.top = `${Math.max(8, Math.min(caja.bottom + 6, window.innerHeight - alto - 8))}px`;
+    }
     flotante = { elemento, ancla };
   }
 
   function cerrarFlotante(inmediato = false) {
     if (!flotante) return;
-    const { elemento } = flotante;
+    const { elemento, ancla } = flotante;
     flotante = null;
+    if (ancla.hasAttribute("aria-expanded")) ancla.setAttribute("aria-expanded", "false");
     if (inmediato) {
       elemento.remove();
       return;
@@ -531,35 +854,204 @@
     setTimeout(() => elemento.remove(), 300);
   }
 
-  function abrirMenuServicios() {
-    const boton = $("#agregar-servicio");
-    if (flotante && flotante.ancla === boton) {
+  /** Lista flotante con buscador. Espera a que dejes de escribir, encuentra por nombre, por palabras de
+      referencia y por parecido (errores de escritura), y la opción elegida se hunde y regresa antes de cerrar.
+      elementos: [{ id, nombre, referencias }] · actual: id de la opción ya elegida · pie: botón opcional al final. */
+  function abrirSelector({ ancla, titulo, marcador, elementos, actual = "", alElegir, pie = null }) {
+    if (flotante && flotante.ancla === ancla) {
       cerrarFlotante();
       return;
     }
-    const usados = new Set(filas.map((fila) => fila.base));
-    const opciones = config.opcionales.filter((base) => base === config.miscelaneos || !usados.has(base));
-    const menu = crear('<div class="flotante menu" role="menu"></div>');
-    opciones.forEach((base) => {
-      const opcion = texto(crear('<button type="button" role="menuitem"></button>'), config.servicios[base].nombre);
-      opcion.addEventListener("click", () => {
-        cerrarFlotante();
-        agregarFila(base);
+    const panel = crear(`
+      <div class="flotante selector-busqueda" role="dialog">
+        <label class="buscador">${icono("i-buscar")}<input type="text" autocomplete="off" spellcheck="false" /></label>
+        <div class="progreso-busqueda"></div>
+        <div class="lista-opciones" role="listbox"></div>
+      </div>`);
+    panel.setAttribute("aria-label", titulo);
+    const entrada = $("input", panel);
+    entrada.placeholder = marcador;
+    entrada.setAttribute("aria-label", marcador);
+    const lista = $(".lista-opciones", panel);
+    lista.id = "lista-opciones-abierta";
+    entrada.setAttribute("role", "combobox");
+    entrada.setAttribute("aria-controls", lista.id);
+    entrada.setAttribute("aria-expanded", "true");
+    entrada.setAttribute("aria-autocomplete", "list");
+    let opciones = [];
+    let activa = null;
+    let espera = null;
+    let elegida = false;
+
+    function activar(opcion, desplazar = true) {
+      if (activa) activa.classList.remove("activa");
+      activa = opcion;
+      if (!opcion) return;
+      opcion.classList.add("activa");
+      entrada.setAttribute("aria-activedescendant", opcion.id);
+      if (desplazar) opcion.scrollIntoView({ block: "nearest" });
+    }
+
+    function crearOpcion(elemento, consulta, numero) {
+      const opcion = crear('<button type="button" class="opcion-lista" role="option" tabindex="-1"></button>');
+      opcion.id = `opcion-lista-${numero}`;
+      opcion._elemento = elemento;
+      const nombre = crear('<span class="nombre-opcion"></span>');
+      Busqueda.marcar(elemento.nombre, consulta).forEach(([trozo, resaltado]) => {
+        if (resaltado) nombre.append(texto(document.createElement("mark"), trozo));
+        else nombre.append(document.createTextNode(trozo));
       });
-      menu.append(opcion);
+      opcion.append(nombre);
+      const esActual = elemento.id === actual;
+      opcion.setAttribute("aria-selected", String(esActual));
+      if (esActual) {
+        opcion.classList.add("actual");
+        opcion.append(crear(icono("i-check", "icono marca-actual")));
+      }
+      opcion.addEventListener("mouseenter", () => activar(opcion, false));
+      opcion.addEventListener("click", () => elegir(opcion));
+      return opcion;
+    }
+
+    function pintar(consulta) {
+      const resultado = Busqueda.buscar(consulta, elementos);
+      lista.replaceChildren();
+      opciones = [];
+      const grupo = (items, rotulo) => {
+        if (!items.length) return;
+        if (rotulo) lista.append(texto(crear('<div class="rotulo-lista" role="presentation"></div>'), rotulo));
+        items.forEach((elemento) => {
+          const opcion = crearOpcion(elemento, consulta, opciones.length);
+          opciones.push(opcion);
+          lista.append(opcion);
+        });
+      };
+      grupo(resultado.coincidencias, null);
+      grupo(resultado.relacionados, "Relacionados");
+      grupo(resultado.similares, "Similares");
+      if (!opciones.length) {
+        const vacio = crear('<div class="sin-resultados"><b></b><span>Prueba con otra palabra o con menos letras.</span></div>');
+        texto($("b", vacio), `No encontré «${consulta.trim()}»`);
+        lista.append(vacio);
+      }
+      activa = null;
+      if (consulta.trim()) activar(opciones[0] || null, false);
+      else activar(opciones.find((o) => o.classList.contains("actual")) || null, false);
+      lista.classList.remove("nueva");
+      void lista.offsetWidth;
+      lista.classList.add("nueva");
+    }
+
+    /** Si ya se pulsó Enter o una flecha, la búsqueda pendiente se hace al instante. */
+    function terminarBusqueda() {
+      if (espera === null) return;
+      clearTimeout(espera);
+      espera = null;
+      panel.classList.remove("buscando");
+      pintar(entrada.value);
+    }
+
+    function elegir(opcion) {
+      if (!opcion || elegida) return;
+      elegida = true;
+      opcion.classList.add("hundiendose");
+      setTimeout(() => {
+        if (flotante && flotante.elemento === panel) cerrarFlotante();
+        alElegir(opcion._elemento);
+      }, RETARDO_HUNDIR_MS);
+    }
+
+    entrada.addEventListener("input", () => {
+      clearTimeout(espera);
+      espera = null;
+      if (!entrada.value.trim()) {
+        panel.classList.remove("buscando");
+        pintar("");
+        return;
+      }
+      panel.classList.add("buscando");
+      espera = setTimeout(() => {
+        espera = null;
+        panel.classList.remove("buscando");
+        pintar(entrada.value);
+      }, RETARDO_BUSQUEDA_MS);
     });
-    menu.addEventListener("keydown", (evento) => {
-      const botones = $$("button", menu);
-      const indice = botones.indexOf(document.activeElement);
+    entrada.addEventListener("keydown", (evento) => {
       if (evento.key === "ArrowDown" || evento.key === "ArrowUp") {
         evento.preventDefault();
+        terminarBusqueda();
+        if (!opciones.length) return;
         const paso = evento.key === "ArrowDown" ? 1 : -1;
-        botones[(indice + paso + botones.length) % botones.length].focus();
+        const indice = activa ? opciones.indexOf(activa) : paso === 1 ? -1 : 0;
+        activar(opciones[(indice + paso + opciones.length) % opciones.length]);
+      } else if (evento.key === "Enter") {
+        evento.preventDefault();
+        terminarBusqueda();
+        elegir(activa || opciones[0]);
+      } else if (evento.key === "Tab") {
+        cerrarFlotante();
       }
     });
-    abrirFlotante(menu, boton);
-    const primero = $("button", menu);
-    if (primero) primero.focus();
+    if (pie) panel.append(pie);
+
+    pintar("");
+    abrirFlotante(panel, ancla);
+    ancla.setAttribute("aria-expanded", "true");
+    entrada.focus();
+    if (activa) activa.scrollIntoView({ block: "nearest" });
+  }
+
+  function referenciasDe(base) {
+    const referencias = config.servicios[base].referencias || [];
+    // Misceláneos también se encuentra por lo que contiene: "equipaje", "asientos"…
+    return base === config.miscelaneos
+      ? referencias.concat(config.opciones_miscelaneos.map((opcion) => opcion.etiqueta))
+      : referencias;
+  }
+
+  function abrirMenuServicios() {
+    const boton = $("#agregar-servicio");
+    const usados = new Set(filas.map((fila) => fila.base));
+    const disponibles = config.opcionales.filter((base) => base === config.miscelaneos || !usados.has(base));
+    const pie = crear(`<button type="button" class="pie-selector">${icono("i-lista")}<span>¿Qué es cada servicio? Ver el diccionario</span></button>`);
+    pie.addEventListener("click", () => {
+      cerrarFlotante(true);
+      abrirFunciones("servicios");
+    });
+    abrirSelector({
+      ancla: boton,
+      titulo: "Agregar servicio",
+      marcador: "Buscar servicio…",
+      elementos: disponibles.map((base) => ({
+        id: base,
+        nombre: config.servicios[base].nombre,
+        referencias: referenciasDe(base),
+      })),
+      pie,
+      alElegir: (elemento) => agregarFila(elemento.id),
+    });
+  }
+
+  function abrirSelectorMiscelaneo(fila) {
+    abrirSelector({
+      ancla: fila.selector,
+      titulo: TEXTO_ELEGIR_MISCELANEO,
+      marcador: "Buscar misceláneo…",
+      elementos: config.opciones_miscelaneos.map((opcion) => ({
+        id: opcion.valor,
+        nombre: opcion.etiqueta,
+        referencias: opcion.referencias,
+      })),
+      actual: fila.subtipo.value,
+      alElegir: (elemento) => {
+        const eraNuevo = !fila.subtipo.value;
+        fila.subtipo.value = elemento.id;
+        programarCalculo();
+        // Elegir por primera vez lleva al primer monto; cambiar la elección no mueve el cursor.
+        if (eraNuevo) camposEditables(fila)[0].focus();
+        else fila.selector.focus();
+      },
+    });
   }
 
   function leerFecha(valor) {
@@ -685,6 +1177,7 @@
     return {
       personas,
       servicios: filas.map((fila) => {
+        actualizarTotales(fila);
         const montos = {};
         CLAVES.concat("total").forEach((clave) => {
           montos[clave] = fila.entradas[clave].value;
@@ -693,7 +1186,9 @@
         Object.entries(fila.marcas).forEach(([tipo, casilla]) => {
           incluye[tipo] = casilla.checked;
         });
-        return { base: fila.base, subtipo: fila.subtipo ? fila.subtipo.value : null, montos, incluye };
+        const servicio = { base: fila.base, subtipo: fila.subtipo ? fila.subtipo.value : null, montos, incluye };
+        if (fila.desglose) servicio.desglose = fila.desglose.leer();
+        return servicio;
       }),
       redondear: $("#redondear").checked,
       repartir: repartiendo(),
@@ -733,6 +1228,28 @@
       return;
     }
     mostrarResultados(resultado);
+    if (explicito) await exigirPago();
+  }
+
+  /** Condiciones de pago obligatorias: devuelve false (y señala qué falta) si no están completas. */
+  async function exigirPago() {
+    const respuesta = await api.revisar_pago(leerEstado());
+    if (!respuesta || respuesta.ok) return true;
+    señalarPago(respuesta);
+    return false;
+  }
+
+  function señalarPago(pendiente) {
+    const campo = pendiente.campo === "cancelacion" ? $("#fecha-cancelacion") : $("#fecha-viaje");
+    campo.classList.remove("falta");
+    void campo.offsetWidth; // reinicia la animación
+    campo.classList.add("falta");
+    $("#t-pago").scrollIntoView({ behavior: "smooth", block: "center" });
+    const aviso = $("#aviso-pago");
+    aviso.className = "aviso-pago error";
+    poner(aviso, pendiente.mensaje);
+    avisar(pendiente.mensaje, "error", 4200);
+    campo.focus();
   }
 
   function mostrarPago(pago) {
@@ -804,6 +1321,7 @@
       Object.values(fila.entradas).forEach((entrada) =>
         entrada.classList.toggle("alerta", Boolean(aviso) && entrada.dataset.clave === aviso.clave)
       );
+      if (fila.selector) fila.selector.classList.toggle("alerta", Boolean(aviso) && aviso.campo === "subtipo");
       if (!aviso) {
         if (tiene) tiene.remove();
         return;
@@ -888,6 +1406,7 @@
         entrada.value = "$ 0.00";
         entrada.classList.remove("invalido");
       });
+      if (fila.desglose) fila.desglose.limpiar();
     });
     $("#redondear").checked = true;
     $("#repartir").checked = Boolean(config.repartir_por_defecto);
@@ -913,6 +1432,7 @@
   async function capturar() {
     const boton = $("#boton-captura");
     if (boton.disabled) return;
+    if (!(await exigirPago())) return;
     boton.disabled = true;
     cerrarFlotante(true);
     ocultarAyuda();
@@ -948,6 +1468,45 @@
     } finally {
       boton.disabled = false;
     }
+  }
+
+  /** Copia toda la cotización como texto para pegarla en otra calculadora. */
+  async function copiarDatos() {
+    cerrarFlotante(true);
+    const respuesta = await api.copiar_datos(estadoCompleto());
+    if (!respuesta || !respuesta.ok) {
+      avisar((respuesta && respuesta.mensaje) || "No se pudieron copiar los datos.", "error", 3500);
+      return;
+    }
+    const boton = $("#boton-copiar-datos");
+    boton.classList.add("hecho");
+    boton.innerHTML = icono("i-check");
+    setTimeout(() => {
+      boton.classList.remove("hecho");
+      boton.innerHTML = icono("i-copiar");
+    }, 1200);
+    avisar("Datos copiados: pégalos en otra calculadora con el botón de pegar.", "exito", 3200);
+  }
+
+  /** Pega los datos copiados desde otra calculadora (pide confirmar si ya hay datos escritos). */
+  async function pegarDatos() {
+    if (hayDialogo()) return;
+    cerrarFlotante(true);
+    const respuesta = await api.pegar_datos();
+    if (!respuesta || !respuesta.ok) {
+      avisar((respuesta && respuesta.mensaje) || "No se pudieron pegar los datos.", "error", 4000);
+      return;
+    }
+    if (hayDatos()) {
+      const aceptado = await confirmar({
+        titulo: "¿Pegar los datos copiados?",
+        mensaje: "Se reemplaza lo que tienes escrito en esta calculadora por los datos copiados.",
+        aceptar: "Pegar",
+      });
+      if (!aceptado) return;
+    }
+    restaurarEstado(respuesta.estado);
+    avisar("Datos pegados: cambia lo que necesites.", "exito", 3000);
   }
 
   /** Ajusta el clon que dibuja html2canvas para que se vea igual que la pantalla. */
@@ -1006,6 +1565,17 @@
       svg.replaceWith(imagen);
     });
 
+    // La lista de Misceláneos también se pinta como caja con su texto, sin la flecha.
+    documento.querySelectorAll("#app .selector-boton").forEach((boton) => {
+      const caja = documento.createElement("div");
+      const estilo = ventana.getComputedStyle(boton);
+      caja.className = `${boton.className} campo-captura`;
+      caja.style.width = estilo.width;
+      caja.style.height = estilo.height;
+      caja.textContent = boton.textContent.trim();
+      boton.replaceWith(caja);
+    });
+
     // Los campos se cambian por cajas con el mismo aspecto: html2canvas no centra bien su texto.
     documento.querySelectorAll("#app input:not([type=checkbox]), #app select").forEach((campo) => {
       const caja = documento.createElement("div");
@@ -1032,6 +1602,7 @@
   let ayudaTemporizador = null;
 
   function mostrarAyuda(objetivo) {
+    if (flotante && flotante.ancla === objetivo) return; // con su lista abierta, el botón no necesita globo
     const ayuda = $("#ayuda");
     ayuda.textContent = objetivo.dataset.ayuda;
     const caja = objetivo.getBoundingClientRect();
@@ -1124,7 +1695,7 @@
           evento.preventDefault();
           primero.focus();
         }
-      } else if (evento.ctrlKey && !["c", "v", "x", "a", "z", "y"].includes(evento.key.toLowerCase())) {
+      } else if (teclaCtrl(evento) && !["c", "v", "x", "a", "z", "y"].includes(evento.key.toLowerCase())) {
         evento.preventDefault(); // los atajos de la calculadora no actúan detrás de la ventana
       }
     }
@@ -1300,6 +1871,7 @@
         entrada.classList.remove("invalido", "alerta");
       });
       Object.values(fila.marcas).forEach((casilla) => (casilla.checked = false));
+      if (fila.desglose) fila.desglose.limpiar();
     });
     $("#repartir").checked = Boolean(estado.repartir);
     pintarModoReparto();
@@ -1317,6 +1889,7 @@
       Object.entries(servicio.montos || {}).forEach(([clave, valor]) => {
         if (fila.entradas[clave]) fila.entradas[clave].value = String(valor || "$ 0.00");
       });
+      if (fila.desglose && servicio.desglose) fila.desglose.cargar(servicio.desglose);
     });
 
     $("#redondear").checked = estado.redondear !== false;
@@ -1339,6 +1912,10 @@
       if (temporizador) await calcular(false);
       const estado = estadoCompleto();
       const previo = await api.preparar_guardado(estado);
+      if (previo && previo.pago) {
+        señalarPago(previo);
+        return;
+      }
       if (!previo || !previo.ok) {
         avisar((previo && previo.mensaje) || "Revisa la cotización antes de guardarla.", "error", 3500);
         return;
@@ -1438,11 +2015,11 @@
       enfocar: enlace.value ? referencia : enlace,
       botones: [
         { texto: "Cancelar", clase: "suave" },
-        { texto: "Guardar", clase: "primario", atajo: "Ctrl+G", accion: (cerrar) => guardar(cerrar) },
+        { texto: "Guardar", clase: "primario", atajo: aPlataforma("Ctrl+G"), accion: (cerrar) => guardar(cerrar) },
       ],
       alTeclear: (evento, cerrar) => {
         const tecla = evento.key.toLowerCase();
-        if ((evento.key === "Enter" && evento.target.tagName === "INPUT") || (evento.ctrlKey && tecla === "g")) {
+        if ((evento.key === "Enter" && evento.target.tagName === "INPUT") || (teclaCtrl(evento) && tecla === "g")) {
           guardar(cerrar);
           return true;
         }
@@ -1594,7 +2171,7 @@
       botonCerrar: true,
       enfocar: $("#hist-buscar", contenido),
       alTeclear: (evento) => {
-        if (evento.ctrlKey && evento.key.toLowerCase() === "h") return true;
+        if (teclaCtrl(evento) && evento.key.toLowerCase() === "h") return true;
         return false;
       },
     });
@@ -1632,7 +2209,7 @@
 
       const nueva = crear('<div class="lista-hist"></div>');
       if (!r.cantidad) {
-        nueva.append(crear(`<div class="vacio-hist">${icono("i-reloj")}<div>Todavía no hay negociaciones este mes.</div><div>Usa <b>Guardar</b> o <kbd>Ctrl</kbd>+<kbd>G</kbd> para agregar la primera.</div></div>`));
+        nueva.append(crear(`<div class="vacio-hist">${icono("i-reloj")}<div>Todavía no hay negociaciones este mes.</div><div>Usa <b>Guardar</b> o <kbd>${aPlataforma("Ctrl")}</kbd>+<kbd>G</kbd> para agregar la primera.</div></div>`));
       } else {
         nueva.append(crear('<div class="fila-hist encab-hist"><span>Hora</span><span>Referencia</span><span>Enlace de negociación</span><span>Personas</span><span style="text-align:right">Monto</span><span></span></div>'));
         r.dias.forEach((dia) => {
@@ -1670,10 +2247,137 @@
     cargar();
   }
 
-  function abrirFunciones() {
+  /** Diccionario de servicios: de la A a la Z, con buscador y cada servicio plegado hasta que lo abres. */
+  function construirDiccionario() {
+    const servicios = Object.keys(config.servicios)
+      .map((base) => ({ base, ...config.servicios[base] }))
+      .sort((a, b) => a.nombre.localeCompare(b.nombre, "es", { sensitivity: "base" }));
+    const panel = crear(`
+      <div class="contenido-funciones diccionario">
+        <div class="dic-barra">
+          <label class="buscador">${icono("i-buscar")}<input type="text" autocomplete="off" spellcheck="false" /></label>
+          <span class="dic-contador"></span>
+        </div>
+        <div class="progreso-busqueda"></div>
+        <div class="dic-lista"></div>
+      </div>`);
+    const entrada = $("input", panel);
+    entrada.placeholder = "Buscar un servicio o una palabra (por ejemplo: barco, equipaje, visa)";
+    entrada.setAttribute("aria-label", "Buscar en el diccionario de servicios");
+    const lista = $(".dic-lista", panel);
+    const contador = $(".dic-contador", panel);
+    let espera = null;
+
+    function ficha(servicio, consulta, abierta) {
+      const detalle = servicio.por_persona
+        ? "Se escribe el precio por persona"
+        : "Se escribe el total de cada grupo";
+      const chips = [detalle];
+      if (servicio.fijo) chips.push("Siempre incluido");
+      if (servicio.base === config.miscelaneos) chips.push("Se puede agregar varias veces");
+      const tarjeta = crear(`
+        <article class="dic-item">
+          <button type="button" class="dic-cabeza" aria-expanded="false">
+            <span class="dic-nombre"></span>
+            ${icono("i-chevron")}
+          </button>
+          <div class="dic-detalle"><div class="dic-interior"><div class="dic-contenido">
+            <div class="dic-descripcion"></div>
+            <div class="dic-chips"></div>
+            <div class="dic-refs"></div>
+          </div></div></div>
+        </article>`);
+      const nombre = $(".dic-nombre", tarjeta);
+      Busqueda.marcar(servicio.nombre, consulta).forEach(([trozo, resaltado]) => {
+        if (resaltado) nombre.append(texto(document.createElement("mark"), trozo));
+        else nombre.append(document.createTextNode(trozo));
+      });
+      texto($(".dic-descripcion", tarjeta), servicio.descripcion);
+      chips.forEach((chip) => $(".dic-chips", tarjeta).append(texto(crear('<span class="dic-chip"></span>'), chip)));
+      if (servicio.base === config.miscelaneos) {
+        const opciones = crear('<div class="dic-opciones"><b>Opciones:</b></div>');
+        config.opciones_miscelaneos.forEach((opcion) =>
+          opciones.append(texto(crear('<span class="dic-chip opcion"></span>'), opcion.etiqueta))
+        );
+        $(".dic-contenido", tarjeta).insertBefore(opciones, $(".dic-refs", tarjeta));
+      }
+      const refs = $(".dic-refs", tarjeta);
+      if (servicio.referencias.length) {
+        refs.append(texto(document.createElement("b"), "También se busca como:"));
+        servicio.referencias.forEach((ref) => refs.append(texto(crear('<span class="dic-chip ref"></span>'), ref)));
+      }
+      const cabeza = $(".dic-cabeza", tarjeta);
+      const alternar = (abrir) => {
+        const nuevo = abrir === undefined ? !tarjeta.classList.contains("abierta") : abrir;
+        tarjeta.classList.toggle("abierta", nuevo);
+        cabeza.setAttribute("aria-expanded", String(nuevo));
+      };
+      cabeza.addEventListener("click", () => alternar());
+      if (abierta) requestAnimationFrame(() => alternar(true));
+      return tarjeta;
+    }
+
+    function pintar(consulta) {
+      const elementos = servicios.map((servicio) => ({
+        id: servicio.base,
+        nombre: servicio.nombre,
+        referencias: referenciasDe(servicio.base),
+      }));
+      const resultado = Busqueda.buscar(consulta, elementos);
+      const porBase = new Map(servicios.map((servicio) => [servicio.base, servicio]));
+      const total = resultado.coincidencias.length + resultado.relacionados.length + resultado.similares.length;
+      lista.replaceChildren();
+      const grupo = (items, rotulo) => {
+        if (!items.length) return;
+        if (rotulo) lista.append(texto(crear('<div class="rotulo-lista"></div>'), rotulo));
+        items.forEach((elemento) => lista.append(ficha(porBase.get(elemento.id), consulta, total === 1)));
+      };
+      grupo(resultado.coincidencias, null);
+      grupo(resultado.relacionados, "Relacionados");
+      grupo(resultado.similares, "Similares");
+      if (!total) {
+        const vacio = crear('<div class="sin-resultados"><b></b><span>Prueba con otra palabra o con menos letras.</span></div>');
+        texto($("b", vacio), `No encontré «${consulta.trim()}»`);
+        lista.append(vacio);
+      }
+      texto(
+        contador,
+        consulta.trim()
+          ? `${total} ${total === 1 ? "resultado" : "resultados"}`
+          : `${servicios.length} servicios · de la A a la Z`
+      );
+      lista.classList.remove("nueva");
+      void lista.offsetWidth;
+      lista.classList.add("nueva");
+    }
+
+    entrada.addEventListener("input", () => {
+      clearTimeout(espera);
+      if (!entrada.value.trim()) {
+        panel.classList.remove("buscando");
+        pintar("");
+        return;
+      }
+      panel.classList.add("buscando");
+      espera = setTimeout(() => {
+        panel.classList.remove("buscando");
+        pintar(entrada.value);
+      }, RETARDO_BUSQUEDA_MS);
+    });
+    pintar("");
+    panel.enfocarBusqueda = () => entrada.focus();
+    return panel;
+  }
+
+  function abrirFunciones(pestana = "funciones") {
     if (hayDialogo()) return;
-    const atajo = (...teclas) => teclas.map((t) => `<kbd>${t}</kbd>`).join("+");
+    const atajo = (...teclas) =>
+      aPlataforma(teclas.join("+"))
+        .split("+")
+        .map((t) => `<kbd>${t}</kbd>`)
+        .join("+");
     const funciones = [
+      ["i-copiar", "Copiar y pegar datos", "Junto a la cámara: «Copiar» guarda todos los datos de la cotización y «Pegar» los carga en otra calculadora abierta, para hacer una cotización parecida cambiando solo diseñador, boletos u otros montos."],
       ["i-camara", "Tomar captura", `Copia la calculadora completa como imagen y la guarda en la carpeta Capturas con fecha, referencia, personas y monto. ${atajo("Ctrl", "Shift", "S")}`],
       ["i-guardar", "Guardar negociación", `Guarda el enlace de Bitrix24, una referencia opcional, el Total PVP y toda la configuración. ${atajo("Ctrl", "G")}`],
       ["i-reloj", "Historial", `Negociaciones del mes por día. Abre el enlace o copia montos con un clic, y reabre cualquier cotización. El día 2 de cada mes se guarda un Excel y empieza de nuevo. ${atajo("Ctrl", "H")}`],
@@ -1683,11 +2387,11 @@
       ["i-intercambiar", "Conversión", `Convierte quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. No cambia el presupuesto.`],
       ["i-copiar", "Copiar con un clic", "Toca cualquier cifra en dólares o quetzales para copiarla tal como se ve."],
       ["i-lista", "Desglose", "Costo y PVP de cada servicio. Siempre sale en la captura, aunque esté plegado."],
-      ["i-calendario", "Fecha de pago", "Con la fecha de viaje y la de cancelación del hotel calcula cuándo pagar, y avisa de fechas que no existen o ya pasaron."],
+      ["i-calendario", "Fecha de pago", "Las condiciones de pago son obligatorias para guardar y tomar capturas: escribe la fecha de viaje y la de cancelación del hotel, o marca «No reembolsable». Con las fechas calcula cuándo pagar y avisa de fechas que no existen o ya pasaron."],
       ["i-moneda", "Monto para reservar", "Total de boletos del grupo completo ÷ 0.80, listo para copiar."],
       ["i-ajuste", "Ajuste de diseñador", "Escribe el precio por adulto que quieres ofrecer y ve la diferencia contra el actual."],
     ];
-    const contenido = crear(`
+    const panelFunciones = crear(`
       <div class="contenido-funciones">
         <div class="funciones-grid"></div>
         <h3 class="seccion-f">Atajos de teclado</h3>
@@ -1701,20 +2405,63 @@
         <div class="carpeta-f">${icono("i-carpeta")}<b>Documentos › Calculadora D&amp;T</b><span>Historial, Capturas (por mes) y Respaldos Excel</span>
           <button type="button" class="boton suave" id="funciones-carpeta">Abrir carpeta</button></div>
       </div>`);
-    const rejilla = $(".funciones-grid", contenido);
+    const rejilla = $(".funciones-grid", panelFunciones);
     funciones.forEach(([simbolo, titulo, descripcion]) => {
       const tarjeta = crear(`<div class="funcion"><span class="ic">${icono(simbolo)}</span><b></b><p>${descripcion}</p></div>`);
       texto($("b", tarjeta), titulo);
       rejilla.append(tarjeta);
     });
-    $("#funciones-carpeta", contenido).addEventListener("click", () => api.abrir_carpeta("raiz"));
+    $("#funciones-carpeta", panelFunciones).addEventListener("click", () => api.abrir_carpeta("raiz"));
+    const panelServicios = construirDiccionario();
+    const ventana = crear(`
+      <div class="funciones-ventana">
+        <div class="pestanas" role="tablist" aria-label="Funciones y especificaciones"></div>
+        <div class="paneles"></div>
+      </div>`);
+    const definiciones = [
+      { id: "funciones", titulo: "Funciones y atajos", panel: panelFunciones },
+      { id: "servicios", titulo: "Servicios", panel: panelServicios },
+    ];
+    const botonesPestana = definiciones.map((definicion) => {
+      const boton = texto(crear('<button type="button" class="pestana" role="tab"></button>'), definicion.titulo);
+      boton.id = `pestana-${definicion.id}`;
+      boton.setAttribute("aria-controls", `panel-${definicion.id}`);
+      definicion.panel.id = `panel-${definicion.id}`;
+      definicion.panel.setAttribute("role", "tabpanel");
+      definicion.panel.setAttribute("aria-labelledby", boton.id);
+      $(".pestanas", ventana).append(boton);
+      $(".paneles", ventana).append(definicion.panel);
+      return boton;
+    });
+    function mostrar(id, enfocar = true) {
+      definiciones.forEach((definicion, indice) => {
+        const activa = definicion.id === id;
+        botonesPestana[indice].classList.toggle("activa", activa);
+        botonesPestana[indice].setAttribute("aria-selected", String(activa));
+        botonesPestana[indice].tabIndex = activa ? 0 : -1;
+        definicion.panel.hidden = !activa;
+      });
+      if (enfocar && id === "servicios") panelServicios.enfocarBusqueda();
+    }
+    botonesPestana.forEach((boton, indice) => {
+      boton.addEventListener("click", () => mostrar(definiciones[indice].id));
+      boton.addEventListener("keydown", (evento) => {
+        if (evento.key !== "ArrowLeft" && evento.key !== "ArrowRight") return;
+        evento.preventDefault();
+        const destino = (indice + (evento.key === "ArrowRight" ? 1 : -1) + definiciones.length) % definiciones.length;
+        mostrar(definiciones[destino].id, false);
+        botonesPestana[destino].focus();
+      });
+    });
+    mostrar(pestana, false);
     abrirDialogo({
-      titulo: "Funciones de la calculadora",
+      titulo: "Funciones y especificaciones",
       icono: "i-funciones",
       clase: "ancho",
-      contenido,
+      contenido: ventana,
       botonCerrar: true,
       alTeclear: (evento) => evento.key === "F1",
+      enfocar: pestana === "servicios" ? $("input", panelServicios) : botonesPestana[0],
     });
   }
 
@@ -1724,9 +2471,11 @@
     $("#boton-calcular").addEventListener("click", () => calcular(true));
     $("#boton-limpiar").addEventListener("click", limpiar);
     $("#boton-captura").addEventListener("click", capturar);
+    $("#boton-copiar-datos").addEventListener("click", copiarDatos);
+    $("#boton-pegar").addEventListener("click", pegarDatos);
     $("#boton-guardar").addEventListener("click", abrirGuardar);
     $("#boton-historial").addEventListener("click", abrirHistorial);
-    $("#boton-funciones").addEventListener("click", abrirFunciones);
+    $("#boton-funciones").addEventListener("click", () => abrirFunciones());
     $("#enlace-carpeta").addEventListener("click", () => api.abrir_carpeta("raiz"));
     document.addEventListener("click", (evento) => {
       const cifra = evento.target.closest(".copiable");
@@ -1736,17 +2485,21 @@
     $("#redondear").addEventListener("change", () => calcular(false));
     $("#repartir").addEventListener("change", () => aplicarReparto());
     $("#con-descuento").addEventListener("change", aplicarDescuento);
-    $("#no-reembolsable").addEventListener("change", () => calcular(false));
+    $("#no-reembolsable").addEventListener("change", () => {
+      $$(".fecha-campo .campo").forEach((campo) => campo.classList.remove("falta"));
+      calcular(false);
+    });
 
     ["fecha-viaje", "fecha-cancelacion"].forEach((id) => {
       const entrada = $(`#${id}`);
       entrada.addEventListener("input", () => {
         const nuevo = conDiagonales(entrada.value);
         if (nuevo !== entrada.value) entrada.value = nuevo;
+        entrada.classList.remove("falta");
         programarCalculo();
       });
       entrada.addEventListener("keydown", (evento) => {
-        if (evento.key === "Enter" && !evento.ctrlKey) {
+        if (evento.key === "Enter" && !teclaCtrl(evento)) {
           evento.preventDefault();
           calcular(false);
         }
@@ -1803,11 +2556,11 @@
       if (hayDialogo()) return;
       const tecla = evento.key.toLowerCase();
       const atajo =
-        evento.key === "F1" ? abrirFunciones
-        : evento.ctrlKey && evento.shiftKey && tecla === "s" ? capturar
-        : evento.ctrlKey && !evento.shiftKey && tecla === "g" ? abrirGuardar
-        : evento.ctrlKey && !evento.shiftKey && tecla === "h" ? abrirHistorial
-        : evento.ctrlKey && !evento.shiftKey && tecla === "l" ? limpiar
+        evento.key === "F1" ? () => abrirFunciones()
+        : teclaCtrl(evento) && evento.shiftKey && tecla === "s" ? capturar
+        : teclaCtrl(evento) && !evento.shiftKey && tecla === "g" ? abrirGuardar
+        : teclaCtrl(evento) && !evento.shiftKey && tecla === "h" ? abrirHistorial
+        : teclaCtrl(evento) && !evento.shiftKey && tecla === "l" ? limpiar
         : null;
       if (atajo) {
         evento.preventDefault();
@@ -1815,7 +2568,7 @@
         atajo();
         return;
       }
-      if (evento.key === "Enter" && evento.ctrlKey) {
+      if (evento.key === "Enter" && teclaCtrl(evento)) {
         evento.preventDefault();
         if (document.activeElement && document.activeElement.classList.contains("monto")) {
           formatear(document.activeElement, document.activeElement.id === "ajuste-nuevo");
