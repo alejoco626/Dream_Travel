@@ -79,6 +79,7 @@ class PruebaActualizacionMac(unittest.TestCase):
         self.assertIsNone(actualizador.interpretar_release(self.release(NOMBRE_PAQUETE_MAC["x86_64"]), nombre))
         self.assertIsNone(actualizador.interpretar_release(self.release(nombre)))  # sin nombre: busca el de Windows
 
+    @unittest.skipIf(sys.platform == "win32", "usa bash y rutas de Mac: se prueba en Mac y Linux")
     def test_encuentra_la_app_en_la_ruta_del_ejecutable(self):
         ruta = "/Applications/Calculadora DT.app/Contents/MacOS/Calculadora DT"
         with mock.patch.object(sys, "executable", ruta):
@@ -96,6 +97,7 @@ class PruebaActualizacionMac(unittest.TestCase):
                     actualizador.lanzar_actualizacion_mac(ruta, "0" * 64)
 
     @unittest.skipUnless(shutil.which("bash"), "necesita bash")
+    @unittest.skipIf(sys.platform == "win32", "usa bash y rutas de Mac: se prueba en Mac y Linux")
     def test_el_script_cambia_la_app_y_la_vuelve_a_abrir(self):
         with tempfile.TemporaryDirectory() as raiz:
             vieja = os.path.join(raiz, "Aplicaciones", "Calculadora DT.app")
@@ -129,6 +131,7 @@ class PruebaActualizacionMac(unittest.TestCase):
 
 class PruebaInstaladorMac(unittest.TestCase):
     @unittest.skipUnless(shutil.which("bash"), "necesita bash")
+    @unittest.skipIf(sys.platform == "win32", "usa bash y rutas de Mac: se prueba en Mac y Linux")
     def test_el_script_de_instalacion_tiene_sintaxis_valida(self):
         subprocess.run(["bash", "-n", os.path.join(RAIZ, "instalar_mac.sh")], check=True)
 
