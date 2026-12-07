@@ -4,6 +4,13 @@ on:
   push:
     tags:
       - "v*"
+  # Tambien se puede lanzar a mano desde la pestana Actions escribiendo la etiqueta (v1.0.21 o v1.0.21-prueba).
+  # GitHub crea la etiqueta al publicar la version.
+  workflow_dispatch:
+    inputs:
+      etiqueta:
+        description: "Etiqueta de la version (por ejemplo v1.0.21-prueba)"
+        required: true
 
 permissions:
   contents: write
@@ -12,7 +19,7 @@ jobs:
   construir:
     runs-on: windows-latest
     env:
-      ETIQUETA: ${{ github.ref_name }}
+      ETIQUETA: ${{ github.event.inputs.etiqueta || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v4
@@ -86,7 +93,7 @@ jobs:
             sufijo: Intel
     runs-on: ${{ matrix.ejecutor }}
     env:
-      ETIQUETA: ${{ github.ref_name }}
+      ETIQUETA: ${{ github.event.inputs.etiqueta || github.ref_name }}
       GH_TOKEN: ${{ github.token }}
       APP: dist/Calculadora DT.app
       PAQUETE: Calculadora_DT_Mac_${{ matrix.sufijo }}.zip
