@@ -17,6 +17,11 @@ SECCIONES = (
 )
 
 NOVEDADES = {
+    "1.0.23": {
+        "correcciones": [
+            "La captura de pantalla fallaba con el desglose del Diseñador abierto: ya funciona",
+        ],
+    },
     "1.0.22": {
         "nuevo": [
             "Boletos y Diseñador extra: botón «+ Boleto extra» y «+ Diseñador extra» para agregar los que necesites, sin límite",

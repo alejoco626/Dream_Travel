@@ -2643,8 +2643,8 @@ mark {
   overflow: hidden;
   margin: 0;
   border-radius: 10px;
-  background: var(--celeste-suave);
-  background: color-mix(in srgb, var(--celeste-suave) 60%, transparent);
+  /* Color fijo (celeste suave al 60 %): la captura de pantalla no entiende color-mix(). */
+  background: rgba(227, 242, 252, 0.6);
   opacity: 0;
   transition: opacity var(--suave-tiempo) ease;
 }
