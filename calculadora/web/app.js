@@ -16,6 +16,7 @@
   const CLAVES = ["adultos", "adultos_ninos", "adultos_ninos_infantes"];
   const CLAVES_TODAS = CLAVES.concat("total");
   const DISENADOR = "DISEÑADOR";
+  const NOMBRE_EXTRA = { "BOLETOS NETOS": "Boleto extra", [DISENADOR]: "Diseñador extra" };
   const SECCIONES_DISENADOR = [
     { id: "hotel", nombre: "Hotel" },
     { id: "tours", nombre: "Tours (actividades)" },
@@ -298,7 +299,6 @@
 
   function construirDesglose(fila, elemento, boton, detalle) {
     const secciones = {};
-    const externas = [];
     let abierto = false;
 
     const panel = crear('<div class="desglose"><div class="desglose-interior"></div></div>');
@@ -333,48 +333,10 @@
       });
     });
 
-    // Tours: compras que no salen en el diseñador (entradas, guías, almuerzos…).
-    const zonaExternas = crear('<div class="sub-externas" hidden></div>');
-    const zonaLista = crear('<div class="sub-lista"></div>');
-    const agregarExterna = crear(
-      `<div class="sub-agregar"><button type="button" class="boton suave pequeno" data-ayuda="Agrega una compra que no sale en el diseñador, por ejemplo las entradas de una actividad">${icono("i-mas")}<span>Compra fuera del diseñador</span></button></div>`
-    );
-    zonaExternas.append(zonaLista, agregarExterna);
-    secciones.tours.sub.elemento.after(zonaExternas);
-
-    function nuevaExterna(datos = null, enfocar = true) {
-      const concepto = crear('<input class="campo concepto" maxlength="60" placeholder="¿Qué se compró? (ej. entradas)" autocomplete="off" />');
-      concepto.setAttribute("aria-label", "Concepto de la compra fuera del diseñador");
-      const quitar = crear(`<button type="button" class="boton-icono quitar" data-ayuda="Quitar compra" aria-label="Quitar compra">${icono("i-cerrar")}</button>`);
-      const sub = crearSubFila({ nombre: concepto, quitar, clase: "externa" }, alCambiar);
-      const externa = { concepto, sub };
-      externas.push(externa);
-      zonaLista.append(sub.elemento);
-      quitar.addEventListener("click", () => {
-        ocultarAyuda();
-        externas.splice(externas.indexOf(externa), 1);
-        sub.elemento.classList.add("saliendo");
-        setTimeout(() => sub.elemento.remove(), 220);
-        alCambiar();
-        agregarExterna.firstElementChild.focus();
-      });
-      if (datos) {
-        concepto.value = datos.concepto || "";
-        ponerMontos(sub.entradas, datos.montos);
-      }
-      if (enfocar) concepto.focus();
-      return externa;
-    }
-    agregarExterna.firstElementChild.addEventListener("click", () => {
-      nuevaExterna();
-      programarCalculo();
-    });
-
     function activarSeccion(seccion, activa) {
       seccion.activa = activa;
       seccion.casilla.checked = activa;
       seccion.sub.elemento.hidden = !activa;
-      if (seccion.id === "tours") zonaExternas.hidden = !activa;
     }
 
     function filasActivas() {
@@ -382,7 +344,6 @@
       SECCIONES_DISENADOR.forEach(({ id }) => {
         if (!secciones[id].activa) return;
         lista.push(secciones[id].sub);
-        if (id === "tours") externas.forEach((externa) => lista.push(externa.sub));
       });
       return lista;
     }
@@ -413,7 +374,7 @@
       },
       /** Al cambiar de modo "Repartir monto", cada fila del desglose pasa su monto de una columna a la otra. */
       cambiarModo(encendido, clave) {
-        [...SECCIONES_DISENADOR.map(({ id }) => secciones[id].sub), ...externas.map((externa) => externa.sub)].forEach((sub) => {
+        SECCIONES_DISENADOR.map(({ id }) => secciones[id].sub).forEach((sub) => {
           const [origen, destino] = encendido ? [sub.entradas[clave], sub.entradas.total] : [sub.entradas.total, sub.entradas[clave]];
           if (!encendido && textoEditable(sub.entradas[clave].value) === "") return;
           if (textoEditable(origen.value) !== "") destino.value = origen.value;
@@ -426,7 +387,6 @@
           secciones: Object.fromEntries(
             SECCIONES_DISENADOR.map(({ id }) => [id, { activa: secciones[id].activa, montos: montosDe(secciones[id].sub.entradas) }])
           ),
-          externas: externas.map((externa) => ({ concepto: externa.concepto.value, montos: montosDe(externa.sub.entradas) })),
         };
       },
       limpiar() {
@@ -434,7 +394,6 @@
           activarSeccion(secciones[id], false);
           ponerMontos(secciones[id].sub.entradas, null);
         });
-        externas.splice(0).forEach((externa) => externa.sub.elemento.remove());
         alternar(false);
         resumen();
         actualizarTotales(fila);
@@ -448,7 +407,6 @@
           activarSeccion(secciones[id], Boolean(guardada.activa));
           ponerMontos(secciones[id].sub.entradas, guardada.montos);
         });
-        (datos.externas || []).forEach((externa) => nuevaExterna(externa, false));
         alternar(Boolean(datos.abierto));
         actualizarTotales(fila);
       },
@@ -481,9 +439,9 @@
     desglose.resumen();
   }
 
-  function agregarFila(base, { enfocar = true, animar = true, calcular: recalcular = true } = {}) {
+  function agregarFila(base, { enfocar = true, animar = true, calcular: recalcular = true, extra = false } = {}) {
     const info = config.servicios[base];
-    const fila = { id: siguienteId++, base, fijo: info.fijo, entradas: {}, marcas: {}, subtipo: null };
+    const fila = { id: siguienteId++, base, extra, fijo: info.fijo && !extra, entradas: {}, marcas: {}, subtipo: null, descripcion: null };
     const elemento = crear('<div class="fila-servicio"></div>');
     if (!animar) elemento.style.animation = "none";
 
@@ -531,6 +489,12 @@
     } else {
       celdaNombre.append(texto(crear('<div class="nombre-servicio"></div>'), info.nombre));
       if (info.por_persona) celdaNombre.append(texto(crear('<div class="detalle"></div>'), "precio por persona"));
+    }
+    if (extra) {
+      elemento.classList.add("extra");
+      celdaNombre.append(crearLineaExtra(fila));
+    } else if ((config.extras || []).includes(base)) {
+      celdaNombre.append(crearBotonExtra(fila));
     }
     elemento.append(celdaNombre);
 
@@ -615,8 +579,17 @@
     );
 
     fila.elemento = elemento;
-    filas.push(fila);
-    $("#cuerpo-servicios").append(elemento);
+    // Un extra se coloca debajo de la última fila de su mismo servicio, para que queden juntos.
+    const hermanas = extra ? filas.filter((otra) => otra.base === base) : [];
+    if (hermanas.length) {
+      const ultima = hermanas[hermanas.length - 1];
+      filas.splice(filas.indexOf(ultima) + 1, 0, fila);
+      ultima.elemento.after(elemento);
+    } else {
+      filas.push(fila);
+      $("#cuerpo-servicios").append(elemento);
+    }
+    actualizarExtras(fila.base, extra);
     actualizarFila(fila);
     if (enfocar && esMiscelaneos(fila)) {
       // La fila entra con una animación corta: la lista se abre cuando ya está en su lugar.
@@ -638,8 +611,95 @@
     const retirar = () => fila.elemento.remove();
     fila.elemento.addEventListener("animationend", retirar, { once: true });
     setTimeout(retirar, 400);
-    if (teniaFoco) $("#agregar-servicio").focus();
+    actualizarExtras(fila.base, fila.extra);
+    if (teniaFoco) {
+      const principal = fila.extra && filas.find((otra) => otra.base === fila.base && !otra.extra);
+      (principal && principal.botonExtra ? principal.botonExtra : $("#agregar-servicio")).focus();
+    }
     programarCalculo();
+  }
+
+  // ----------------------------------------------- boletos y diseñadores extra
+  /** Botón del servicio principal: agrega otra fila igual (mismo porcentaje) y muestra cuántas lleva. */
+  function crearBotonExtra(fila) {
+    const boton = crear(
+      `<button type="button" class="agregar-extra">${icono("i-mas")}<span></span><span class="contador-extra" hidden>0</span></button>`
+    );
+    texto($("span", boton), NOMBRE_EXTRA[fila.base]);
+    fila.botonExtra = boton;
+    fila.contador = $(".contador-extra", boton);
+    boton.addEventListener("click", () => {
+      ocultarAyuda();
+      agregarFila(fila.base, { extra: true });
+    });
+    return boton;
+  }
+
+  /** Línea de un extra: etiqueta «Extra 1, 2…» y la descripción opcional (por ejemplo «Vuelo interno»). */
+  function crearLineaExtra(fila) {
+    const linea = crear('<div class="linea-extra"></div>');
+    fila.marcaExtra = crear('<span class="marca-extra"></span>');
+    const caja = crear('<div class="descripcion-extra"></div>');
+    const enlace = crear(
+      `<button type="button" class="enlace-descripcion" data-ayuda="Escribe una nota para recordar qué es (por ejemplo: vuelo interno, hotel de la boda)">${icono("i-mas")}<span>Agregar descripción</span></button>`
+    );
+    const campo = crear(
+      `<input class="campo descripcion" maxlength="${config.maximo_descripcion || 60}" placeholder="Ej. Vuelo interno" autocomplete="off" aria-label="Descripción del ${NOMBRE_EXTRA[fila.base].toLowerCase()}" />`
+    );
+    const mostrar = () => {
+      const conTexto = campo.value.trim() !== "";
+      campo.hidden = !conTexto && document.activeElement !== campo;
+      enlace.hidden = !campo.hidden;
+    };
+    // fila.descripcion.value funciona como el valor de un campo: se lee al calcular y se escribe al reabrir una cotización.
+    fila.descripcion = {
+      get value() {
+        return campo.value;
+      },
+      set value(nuevo) {
+        campo.value = String(nuevo || "").slice(0, config.maximo_descripcion || 60);
+        mostrar();
+      },
+    };
+    enlace.addEventListener("click", () => {
+      ocultarAyuda();
+      campo.hidden = false;
+      enlace.hidden = true;
+      campo.focus();
+    });
+    campo.addEventListener("input", programarCalculo);
+    campo.addEventListener("blur", mostrar);
+    campo.addEventListener("keydown", (evento) => {
+      if (evento.key === "Enter" || evento.key === "Escape") {
+        evento.preventDefault();
+        const siguiente = camposEditables(fila)[0];
+        if (siguiente) siguiente.focus();
+        else campo.blur();
+      }
+    });
+    caja.append(enlace, campo);
+    linea.append(fila.marcaExtra, caja);
+    mostrar();
+    return linea;
+  }
+
+  /** Vuelve a numerar los extras de un servicio y actualiza el contador del principal. */
+  function actualizarExtras(base, conAnimacion = false) {
+    const extras = filas.filter((fila) => fila.base === base && fila.extra);
+    extras.forEach((fila, indice) => texto(fila.marcaExtra, `Extra ${indice + 1}`));
+    const principal = filas.find((fila) => fila.base === base && !fila.extra);
+    if (!principal || !principal.contador) return;
+    const contador = principal.contador;
+    contador.hidden = extras.length === 0;
+    texto(contador, String(extras.length));
+    principal.botonExtra.dataset.ayuda = extras.length
+      ? `Agrega otro ${NOMBRE_EXTRA[base].toLowerCase().replace(" extra", "")} extra · llevas ${extras.length}`
+      : `Agrega otro ${NOMBRE_EXTRA[base].toLowerCase().replace(" extra", "")} con el mismo porcentaje`;
+    if (conAnimacion && !primeraVez) {
+      contador.classList.remove("salto");
+      void contador.offsetWidth;
+      contador.classList.add("salto");
+    }
   }
 
   function actualizarFila(fila) {
@@ -1187,6 +1247,10 @@
           incluye[tipo] = casilla.checked;
         });
         const servicio = { base: fila.base, subtipo: fila.subtipo ? fila.subtipo.value : null, montos, incluye };
+        if (fila.extra) {
+          servicio.extra = true;
+          servicio.descripcion = fila.descripcion.value.trim();
+        }
         if (fila.desglose) servicio.desglose = fila.desglose.leer();
         return servicio;
       }),
@@ -1879,9 +1943,11 @@
     const usados = new Set();
     (estado.servicios || []).forEach((servicio) => {
       if (!servicio || !config.servicios[servicio.base]) return;
-      let fila = filas.find((f) => f.fijo && f.base === servicio.base && !usados.has(f));
-      if (!fila) fila = agregarFila(servicio.base, { enfocar: false, animar: false, calcular: false });
+      const esExtra = Boolean(servicio.extra) && (config.extras || []).includes(servicio.base);
+      let fila = esExtra ? null : filas.find((f) => f.fijo && f.base === servicio.base && !usados.has(f));
+      if (!fila) fila = agregarFila(servicio.base, { enfocar: false, animar: false, calcular: false, extra: esExtra });
       usados.add(fila);
+      if (fila.extra && fila.descripcion) fila.descripcion.value = servicio.descripcion || "";
       if (fila.subtipo && servicio.subtipo) fila.subtipo.value = servicio.subtipo;
       Object.entries(servicio.incluye || {}).forEach(([tipo, valor]) => {
         if (fila.marcas[tipo]) fila.marcas[tipo].checked = Boolean(valor);
@@ -2274,6 +2340,7 @@
         : "Se escribe el total de cada grupo";
       const chips = [detalle];
       if (servicio.fijo) chips.push("Siempre incluido");
+      if ((config.extras || []).includes(servicio.base)) chips.push("Se pueden agregar extras");
       if (servicio.base === config.miscelaneos) chips.push("Se puede agregar varias veces");
       const tarjeta = crear(`
         <article class="dic-item">

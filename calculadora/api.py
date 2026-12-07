@@ -153,8 +153,43 @@ def miscelaneo_sin_elegir(servicio):
     )
 
 
-def nombre_servicio(servicio):
+MAXIMO_DESCRIPCION = 60
+
+
+def es_extra(servicio):
+    """Un Boletos o un Diseñador agregado además del principal (mismo porcentaje, otra fila)."""
+    return bool(servicio.get("extra")) and servicio.get("base") in SERVICIOS_FIJOS
+
+
+def descripcion_extra(servicio):
+    """Texto libre que el usuario le pone a un extra (por ejemplo «Vuelo interno»), sin espacios de más."""
+    texto = " ".join(str(servicio.get("descripcion") or "").split())
+    return texto[:MAXIMO_DESCRIPCION]
+
+
+def numerar_extras(servicios):
+    """Número de cada extra dentro de su servicio (Boletos extra 1, 2…) en el orden de la pantalla;
+    None para las filas que no son extras."""
+    cuenta = {}
+    numeros = []
+    for servicio in servicios:
+        if es_extra(servicio):
+            base = servicio["base"]
+            cuenta[base] = cuenta.get(base, 0) + 1
+            numeros.append(cuenta[base])
+        else:
+            numeros.append(None)
+    return numeros
+
+
+def nombre_servicio(servicio, numero=None):
     base = servicio["base"]
+    if es_extra(servicio):
+        nombre = f"{NOMBRES_SERVICIO[base]} extra"
+        if numero:
+            nombre += f" {numero}"
+        descripcion = descripcion_extra(servicio)
+        return f"{nombre} · {descripcion}" if descripcion and numero else nombre
     if base == SERVICIO_MISCELANEOS:
         subtipo = str(servicio.get("subtipo") or "").strip()
         if subtipo in SUBTIPOS_MISCELANEOS:
@@ -162,14 +197,14 @@ def nombre_servicio(servicio):
     return NOMBRES_SERVICIO[base]
 
 
-def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False):
+def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False, numero=None):
     """Convierte la fila que manda la página en un ServicioCapturado. Lanza MontoInvalido."""
     base = servicio.get("base")
     if base not in PROPORCION_COSTO:
         raise ValueError(f"servicio desconocido: {base!r}")
     incluidos = frozenset(t for t in TIPOS_PERSONA if incluye_tipo(servicio, t, activos))
     if repartir:
-        return capturar_total(indice, servicio, incluidos, cantidades or {})
+        return capturar_total(indice, servicio, incluidos, cantidades or {}, numero)
     usados = {
         CLAVE_ADULTOS: True,
         CLAVE_ADULTOS_NINOS: NINOS in incluidos,
@@ -184,9 +219,9 @@ def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False
         try:
             montos[clave] = leer_monto(str(textos.get(clave, "")))
         except ValueError:
-            raise MontoInvalido(indice, clave, nombre_servicio(servicio)) from None
+            raise MontoInvalido(indice, clave, nombre_servicio(servicio, numero)) from None
     return ServicioCapturado(
-        nombre_servicio(servicio),
+        nombre_servicio(servicio, numero),
         PROPORCION_COSTO[base],
         MODO_CAPTURA.get(base, MODO_TOTAL),
         montos,
@@ -195,18 +230,18 @@ def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False
     )
 
 
-def capturar_total(indice, servicio, incluidos, cantidades):
+def capturar_total(indice, servicio, incluidos, cantidades, numero=None):
     """Repartir monto: un solo total por servicio. El Diseñador se escribe por persona y
     se multiplica por todas las personas incluidas (niños e infantes también)."""
     base = servicio["base"]
     try:
         monto = leer_monto(str((servicio.get("montos") or {}).get(CLAVE_TOTAL, "")))
     except ValueError:
-        raise MontoInvalido(indice, CLAVE_TOTAL, nombre_servicio(servicio)) from None
+        raise MontoInvalido(indice, CLAVE_TOTAL, nombre_servicio(servicio, numero)) from None
     if MODO_CAPTURA.get(base) == MODO_PERSONA:
         monto *= sum(cantidades.get(tipo, 0) for tipo in incluidos)
     return ServicioCapturado(
-        nombre_servicio(servicio),
+        nombre_servicio(servicio, numero),
         PROPORCION_COSTO[base],
         MODO_REPARTO,
         {CLAVE_TOTAL: monto},
@@ -227,17 +262,18 @@ def clave_columna_grupo(activos):
 def monto_para_reservar(servicios, activos, repartir=False):
     """Precio bruto de los boletos para todo el grupo: la columna de boletos que suma a
     todas las personas (o el total, al repartir), dividida entre su proporción de costo
-    (0.80). None si no es válido."""
-    boletos = next((s for s in servicios if s.get("base") == SERVICIO_BOLETOS), None)
-    if boletos is None:
-        return 0.0
+    (0.80). Suma también los boletos extra. None si algún monto no es válido."""
+    todos = [s for s in servicios if s.get("base") == SERVICIO_BOLETOS]
     clave = CLAVE_TOTAL if repartir else clave_columna_grupo(activos)
-    try:
-        return leer_monto(str((boletos.get("montos") or {}).get(clave, ""))) / PROPORCION_COSTO[
-            SERVICIO_BOLETOS
-        ]
-    except ValueError:
-        return None
+    total = 0.0
+    for boletos in todos:
+        try:
+            total += leer_monto(str((boletos.get("montos") or {}).get(clave, ""))) / PROPORCION_COSTO[
+                SERVICIO_BOLETOS
+            ]
+        except ValueError:
+            return None
+    return total
 
 
 def hoy():
@@ -332,9 +368,10 @@ def calcular_estado(estado):
         return resultado
 
     capturados = []
+    numeros = numerar_extras(servicios)
     for indice, servicio in enumerate(servicios):
         try:
-            capturados.append(capturar_servicio(indice, servicio, activos, cantidades, repartir))
+            capturados.append(capturar_servicio(indice, servicio, activos, cantidades, repartir, numeros[indice]))
         except MontoInvalido as error:
             resultado.update(
                 ok=False,
@@ -625,6 +662,8 @@ def configuracion_inicial():
             for base in SERVICIOS_FIJOS + SERVICIOS_OPCIONALES
         },
         "fijos": list(SERVICIOS_FIJOS),
+        "extras": list(SERVICIOS_FIJOS),  # servicios a los que se les pueden agregar más filas
+        "maximo_descripcion": MAXIMO_DESCRIPCION,
         "opcionales": sorted(SERVICIOS_OPCIONALES, key=lambda base: clave_alfabetica(NOMBRES_SERVICIO[base])),
         "miscelaneos": SERVICIO_MISCELANEOS,
         "subtipos_miscelaneos": sorted(SUBTIPOS_MISCELANEOS, key=clave_alfabetica),

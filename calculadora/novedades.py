@@ -17,12 +17,23 @@ SECCIONES = (
 )
 
 NOVEDADES = {
+    "1.0.22": {
+        "nuevo": [
+            "Boletos y Diseñador extra: botón «+ Boleto extra» y «+ Diseñador extra» para agregar los que necesites, sin límite",
+            "Los extras llevan el mismo porcentaje, se marcan como «Extra 1, 2…» y el botón muestra cuántos llevas",
+            "Agregar descripción en cada extra (por ejemplo «Vuelo interno»): sale en el desglose de la cotización",
+        ],
+        "cambios": [
+            "Se quitó «Compra fuera del diseñador» de Tours: ahora esas compras se agregan como Diseñador extra o Boleto extra",
+            "El monto para reservar suma también los boletos extra",
+        ],
+    },
     "1.0.21": {
         "nuevo": [
             "Buscador al agregar servicios: encuentra por nombre, por referencia (barco, directo…) y por parecido",
             "Misceláneos: lista con buscador y el aviso \"Elige un misceláneo\"",
             "Funciones y especificaciones: nueva pestaña Servicios, un diccionario de la A a la Z",
-            "Diseñador con desglose: Hotel, Tours (actividades) y Traslados, con compras fuera del diseñador en Tours",
+            "Diseñador con desglose: Hotel, Tours (actividades) y Traslados",
             "Versión para Mac (Apple Silicon e Intel), con atajos ⌘ y actualización automática",
             "Nuevo servicio Gift (regalo), sin porcentaje agregado",
             "Copiar y pegar datos junto a la cámara: pasa una cotización a otra calculadora para hacer una parecida",

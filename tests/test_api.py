@@ -514,6 +514,97 @@ class PruebaGift(unittest.TestCase):
         self.assertEqual(resultado["por_persona"]["ADULTOS"]["pvp"], "$ 45.50")
 
 
+class PruebaExtras(unittest.TestCase):
+    """Boletos y Diseñador extra: otra fila con el mismo porcentaje, sin límite."""
+
+    personas = {"ADULTOS": "2", "NIÑOS": "0", "INFANTES": "0"}
+
+    def calcular(self, servicios):
+        return api.calcular_estado({"personas": self.personas, "servicios": servicios, "redondear": False})
+
+    def test_un_boleto_extra_cuesta_igual_que_uno_principal(self):
+        principal = self.calcular([{"base": "BOLETOS NETOS", "montos": {"adultos": "800"}}])
+        extra = self.calcular([{"base": "BOLETOS NETOS", "extra": True, "montos": {"adultos": "800"}}])
+        self.assertEqual(principal["totales"], extra["totales"])
+        self.assertEqual(principal["por_persona"]["ADULTOS"]["pvp"], "$ 500.00")  # 800 / 0.80 / 2
+
+    def test_principal_mas_extras_suman_con_su_porcentaje(self):
+        resultado = self.calcular(
+            [
+                {"base": "BOLETOS NETOS", "montos": {"adultos": "800"}},
+                {"base": "BOLETOS NETOS", "extra": True, "montos": {"adultos": "400"}},
+                {"base": "DISEÑADOR", "montos": {"adultos": "95"}},
+                {"base": "DISEÑADOR", "extra": True, "montos": {"adultos": "190"}},
+            ]
+        )
+        # boletos: (800 + 400) / 0.80 = 1500 · diseñador: (95 + 190) * 2 personas / 0.95 = 600
+        self.assertEqual(resultado["totales"]["pvp"], "$ 2,100.00")
+
+    def test_extras_ilimitados(self):
+        servicios = [{"base": "BOLETOS NETOS", "montos": {"adultos": "80"}}] + [
+            {"base": "BOLETOS NETOS", "extra": True, "montos": {"adultos": "80"}} for _ in range(30)
+        ]
+        resultado = self.calcular(servicios)
+        self.assertTrue(resultado["ok"])
+        self.assertEqual(resultado["totales"]["pvp"], "$ 3,100.00")  # 31 * 80 / 0.80
+
+    def test_nombres_numerados_y_con_descripcion(self):
+        servicios = [
+            {"base": "BOLETOS NETOS"},
+            {"base": "BOLETOS NETOS", "extra": True, "descripcion": "  Vuelo   interno "},
+            {"base": "DISEÑADOR"},
+            {"base": "BOLETOS NETOS", "extra": True},
+            {"base": "DISEÑADOR", "extra": True},
+        ]
+        numeros = api.numerar_extras(servicios)
+        self.assertEqual(numeros, [None, 1, None, 2, 1])
+        self.assertEqual(api.nombre_servicio(servicios[0], numeros[0]), "Boletos")
+        self.assertEqual(api.nombre_servicio(servicios[1], numeros[1]), "Boletos extra 1 · Vuelo interno")
+        self.assertEqual(api.nombre_servicio(servicios[3], numeros[3]), "Boletos extra 2")
+        self.assertEqual(api.nombre_servicio(servicios[4], numeros[4]), "Diseñador extra 1")
+
+    def test_la_descripcion_se_recorta(self):
+        servicio = {"base": "DISEÑADOR", "extra": True, "descripcion": "x" * 200}
+        self.assertEqual(len(api.descripcion_extra(servicio)), api.MAXIMO_DESCRIPCION)
+
+    def test_solo_boletos_y_disenador_admiten_extras(self):
+        self.assertFalse(api.es_extra({"base": "SEGURO DE VIAJE", "extra": True}))
+        self.assertTrue(api.es_extra({"base": "DISEÑADOR", "extra": True}))
+        self.assertFalse(api.es_extra({"base": "DISEÑADOR"}))
+
+    def test_el_monto_para_reservar_incluye_los_boletos_extra(self):
+        servicios = [
+            {"base": "BOLETOS NETOS", "montos": {"adultos": "800"}},
+            {"base": "BOLETOS NETOS", "extra": True, "montos": {"adultos": "400"}},
+        ]
+        self.assertAlmostEqual(api.monto_para_reservar(servicios, ["ADULTOS"]), 1500.0)
+
+    def test_monto_invalido_en_un_extra_dice_cual_es(self):
+        resultado = self.calcular(
+            [{"base": "BOLETOS NETOS"}, {"base": "BOLETOS NETOS", "extra": True, "montos": {"adultos": "abc"}}]
+        )
+        self.assertFalse(resultado["ok"])
+        self.assertEqual(resultado["campo"]["fila"], 1)
+        self.assertIn("Boletos", resultado["mensaje"])
+
+    def test_el_resumen_de_la_cotizacion_lista_los_extras(self):
+        estado = {
+            "servicios": [
+                {"base": "BOLETOS NETOS", "montos": {"adultos": "800"}},
+                {"base": "BOLETOS NETOS", "extra": True, "montos": {"adultos": "400"}},
+            ]
+        }
+        self.assertEqual(api.servicios_con_monto(estado), ["Boletos", "Boletos extra"])
+
+    def test_los_extras_sobreviven_a_copiar_y_pegar(self):
+        estado = {
+            "personas": self.personas,
+            "servicios": [{"base": "DISEÑADOR", "extra": True, "descripcion": "Hotel boda", "montos": {"adultos": "10"}}],
+        }
+        recuperado = api.texto_a_datos(api.datos_a_texto(estado))
+        self.assertEqual(recuperado["servicios"], estado["servicios"])
+
+
 class PruebaCopiarDatos(unittest.TestCase):
     estado = {
         "personas": {"ADULTOS": "2", "NIÑOS": "0", "INFANTES": "0"},
