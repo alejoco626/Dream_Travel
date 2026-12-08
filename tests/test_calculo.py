@@ -23,6 +23,15 @@ def servicio(adultos, adultos_ninos=0.0, combinado=0.0, proporcion=0.9, modo="to
 
 
 class PruebaFormato(unittest.TestCase):
+    def test_la_mitad_de_un_centavo_sube_como_en_excel(self):
+        from calculadora.calculo import dinero
+
+        self.assertEqual(dinero(1689.625), "$ 1,689.63")  # 3,379.25 entre 2 personas
+        self.assertEqual(dinero(0.125), "$ 0.13")
+        self.assertEqual(dinero(-1689.625), "$ -1,689.63")
+        self.assertEqual(dinero(2905.845), "$ 2,905.84")  # el número real es 2905.8449999…, igual que Excel
+        self.assertEqual(dinero(1234567.5), "$ 1,234,567.50")
+
     def test_leer_monto(self):
         self.assertEqual(leer_monto("$ 1,250.50"), 1250.5)
         self.assertEqual(leer_monto("   "), 0.0)

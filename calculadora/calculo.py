@@ -30,8 +30,15 @@ def leer_monto(texto):
     return valor
 
 
+def con_centavos(valor):
+    """Texto con dos decimales redondeando la mitad hacia arriba, como Excel (Python lo hace hacia el
+    par: 1689.625 saldría 1,689.62 y Excel muestra 1,689.63). Se parte del valor exacto del número,
+    así que 2905.8449999… sigue dando .84 igual que en Excel."""
+    return f"{Decimal(valor).quantize(Decimal('0.01'), rounding=ROUND_HALF_UP):,.2f}"
+
+
 def dinero(valor):
-    return f"$ {valor:,.2f}"
+    return f"$ {con_centavos(valor)}"
 
 
 def tipos_activos(cantidades):
@@ -187,7 +194,7 @@ def calcular_presupuesto(servicios, cantidades):
 
 
 def formato_quetzales(valor_en_quetzales):
-    return f"Q {valor_en_quetzales:,.2f}"
+    return f"Q {con_centavos(valor_en_quetzales)}"
 
 
 @dataclass
