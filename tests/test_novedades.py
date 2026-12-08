@@ -36,3 +36,12 @@ class PruebaNovedades(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class PruebaLimiteNovedades(unittest.TestCase):
+    def test_maximo_siete_lineas_por_area(self):
+        from calculadora.novedades import NOVEDADES, SECCIONES
+
+        for version, notas in NOVEDADES.items():
+            for clave, _titulo, _vineta in SECCIONES:
+                self.assertLessEqual(len(notas.get(clave, [])), 7, f"{version}: demasiadas líneas en {clave}")

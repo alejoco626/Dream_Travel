@@ -2,7 +2,7 @@
 
 Antes de publicar una versión, agrega aquí su entrada con el mismo número del release.
 Lo "nuevo" se muestra con punto negro (●), los "cambios" con guion y las
-"correcciones" con punto (•); una sección vacía no aparece. Si la versión no tiene entrada, no se muestra ninguna ventana.
+"correcciones" con punto (•); una sección vacía no aparece. Máximo 7 líneas por sección (ver VERSIONES.md). Si la versión no tiene entrada, no se muestra ninguna ventana.
 """
 
 import os
