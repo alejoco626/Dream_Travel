@@ -37,7 +37,8 @@ PROPORCION_COSTO = {
     "TRASLADOS / SUPERVISOR": 0.90,
     "VISADOS O PERMISOS": 0.80,
     "MISCELANEOS": 0.80,
-    "GIFT": 1.0,  # regalo para el cliente: sin porcentaje agregado (de momento)
+    "GIFT": 0.80,  # regalo para el cliente
+    "EXTRA IMP": 1.0,  # impuestos extra: sin porcentaje agregado, el precio es igual al costo
 }
 
 # "total": el monto escrito es el total del grupo (la resta da niños e infantes).
@@ -60,6 +61,7 @@ SERVICIOS_OPCIONALES = (
     "VISADOS O PERMISOS",
     "MISCELANEOS",
     "GIFT",
+    "EXTRA IMP",
 )
 # Único servicio que se puede agregar varias veces y en el que niños e
 # infantes son opcionales.
@@ -77,6 +79,7 @@ NOMBRES_SERVICIO = {
     "VISADOS O PERMISOS": "Visados o permisos",
     "MISCELANEOS": "Misceláneos",
     "GIFT": "Gift",
+    "EXTRA IMP": "Extra IMP",
 }
 
 SUBTIPOS_MISCELANEOS = (
@@ -115,7 +118,8 @@ DESCRIPCION_SERVICIO = {
     "VISADOS O PERMISOS": "Visas, permisos y trámites de viaje. Se captura como los demás servicios: el total de cada grupo.",
     "MISCELANEOS": "Extras que no entran en otro servicio. Eliges cuál es (asientos, equipaje, decoraciones…) "
     "y marcas si incluye niños e infantes.",
-    "GIFT": "Regalo o detalle para el cliente. Se captura como los demás servicios: el total de cada grupo. "
+    "GIFT": "Regalo o detalle para el cliente. Se captura como los demás servicios: el total de cada grupo.",
+    "EXTRA IMP": "Impuestos o tasas extra que se cobran aparte. Se captura como los demás servicios: el total de cada grupo. "
     "No lleva porcentaje agregado: el precio es igual al costo.",
 }
 REFERENCIAS_SERVICIO = {
@@ -130,6 +134,7 @@ REFERENCIAS_SERVICIO = {
     "VISADOS O PERMISOS": ("visa", "visado", "permiso", "tramite", "pasaporte"),
     "MISCELANEOS": ("miscelaneo", "extra", "adicional", "otros"),
     "GIFT": ("regalo", "obsequio", "detalle", "cortesia", "presente", "souvenir"),
+    "EXTRA IMP": ("impuesto", "imp", "tasa", "tasas", "cargo", "cargos", "extra", "adicional"),
 }
 REFERENCIAS_MISCELANEO = {
     "Misceláneos": ("general", "otro", "varios", "extra"),

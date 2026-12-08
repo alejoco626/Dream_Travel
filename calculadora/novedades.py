@@ -17,6 +17,15 @@ SECCIONES = (
 )
 
 NOVEDADES = {
+    "1.0.24": {
+        "nuevo": [
+            "Nuevo servicio Extra IMP (impuestos extra), sin porcentaje agregado",
+        ],
+        "cambios": [
+            "Gift ahora lleva el porcentaje de 0.80",
+            "Los centavos se redondean como en Excel (1,689.625 se muestra como 1,689.63)",
+        ],
+    },
     "1.0.23": {
         "correcciones": [
             "La captura de pantalla fallaba con el desglose del Diseñador abierto: ya funciona",

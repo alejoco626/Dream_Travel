@@ -503,15 +503,34 @@ class PruebaPagoObligatorio(unittest.TestCase):
 
 
 class PruebaGift(unittest.TestCase):
-    def test_gift_no_lleva_porcentaje_agregado(self):
+    def test_gift_lleva_80_por_ciento(self):
         from calculadora.config import PROPORCION_COSTO, SERVICIOS_OPCIONALES
 
-        self.assertEqual(PROPORCION_COSTO["GIFT"], 1.0)
+        self.assertEqual(PROPORCION_COSTO["GIFT"], 0.80)
         self.assertIn("GIFT", SERVICIOS_OPCIONALES)
         resultado = api.calcular_estado(
-            {"personas": {"ADULTOS": "1"}, "servicios": [{"base": "GIFT", "montos": {"adultos": "45.5"}}], "redondear": False}
+            {"personas": {"ADULTOS": "1"}, "servicios": [{"base": "GIFT", "montos": {"adultos": "40"}}], "redondear": False}
         )
+        self.assertEqual(resultado["por_persona"]["ADULTOS"]["pvp"], "$ 50.00")  # 40 / 0.80
+
+
+class PruebaExtraImp(unittest.TestCase):
+    def test_extra_imp_no_lleva_porcentaje_agregado(self):
+        from calculadora.config import NOMBRES_SERVICIO, PROPORCION_COSTO, SERVICIOS_OPCIONALES
+
+        self.assertEqual(PROPORCION_COSTO["EXTRA IMP"], 1.0)
+        self.assertIn("EXTRA IMP", SERVICIOS_OPCIONALES)
+        self.assertEqual(NOMBRES_SERVICIO["EXTRA IMP"], "Extra IMP")
+        resultado = api.calcular_estado(
+            {"personas": {"ADULTOS": "2"}, "servicios": [{"base": "EXTRA IMP", "montos": {"adultos": "91"}}], "redondear": False}
+        )
+        self.assertEqual(resultado["totales"]["pvp"], "$ 91.00")
         self.assertEqual(resultado["por_persona"]["ADULTOS"]["pvp"], "$ 45.50")
+
+    def test_se_encuentra_en_el_buscador_por_impuesto(self):
+        from calculadora.config import REFERENCIAS_SERVICIO
+
+        self.assertIn("impuesto", REFERENCIAS_SERVICIO["EXTRA IMP"])
 
 
 class PruebaExtras(unittest.TestCase):
