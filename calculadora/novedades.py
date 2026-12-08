@@ -20,8 +20,11 @@ NOVEDADES = {
     "1.0.24": {
         "nuevo": [
             "Nuevo servicio Extra IMP (impuestos extra), sin porcentaje agregado",
+            "Con varios Boletos o Diseñadores se forma un bloque con encabezado, conteo y franja azul continua",
+            "La versión de Mac ahora funciona desde macOS 11 (Big Sur)",
         ],
         "cambios": [
+            "El total del Diseñador queda alineado con su nombre",
             "Gift ahora lleva el porcentaje de 0.80",
             "Los centavos se redondean como en Excel (1,689.625 se muestra como 1,689.63)",
         ],
