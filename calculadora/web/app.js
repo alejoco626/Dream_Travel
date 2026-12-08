@@ -491,9 +491,10 @@
       if (info.por_persona) celdaNombre.append(texto(crear('<div class="detalle"></div>'), "precio por persona"));
     }
     if (extra) {
-      elemento.classList.add("extra");
+      elemento.classList.add("extra", "con-extras");
       celdaNombre.append(crearLineaExtra(fila));
     } else if ((config.extras || []).includes(base)) {
+      elemento.classList.add("con-extras");
       celdaNombre.append(crearBotonExtra(fila));
     }
     elemento.append(celdaNombre);
@@ -632,7 +633,10 @@
       ocultarAyuda();
       agregarFila(fila.base, { extra: true });
     });
-    return boton;
+    fila.marcaExtra = crear('<span class="marca-extra es-principal" hidden>Principal</span>');
+    const linea = crear('<div class="linea-extra"></div>');
+    linea.append(fila.marcaExtra, boton);
+    return linea;
   }
 
   /** Línea de un extra: etiqueta «Extra 1, 2…» y la descripción opcional (por ejemplo «Vuelo interno»). */
@@ -688,7 +692,9 @@
     const extras = filas.filter((fila) => fila.base === base && fila.extra);
     extras.forEach((fila, indice) => texto(fila.marcaExtra, `Extra ${indice + 1}`));
     const principal = filas.find((fila) => fila.base === base && !fila.extra);
+    actualizarGrupo(base, conAnimacion);
     if (!principal || !principal.contador) return;
+    principal.marcaExtra.hidden = extras.length === 0;
     const contador = principal.contador;
     contador.hidden = extras.length === 0;
     texto(contador, String(extras.length));
@@ -699,6 +705,42 @@
       contador.classList.remove("salto");
       void contador.offsetWidth;
       contador.classList.add("salto");
+    }
+  }
+
+  const NOMBRE_GRUPO = { "BOLETOS NETOS": "Boletos", [DISENADOR]: "Diseñadores" };
+  const NOTA_GRUPO = { "BOLETOS NETOS": "cada uno suma con su porcentaje", [DISENADOR]: "cada uno con su propio desglose" };
+  const cabecerasGrupo = {};
+
+  /** Con más de un Boletos o Diseñador, las filas forman un bloque: franja azul continua y un encabezado con el conteo. */
+  function actualizarGrupo(base, conAnimacion = false) {
+    const grupo = filas.filter((fila) => fila.base === base);
+    const hay = grupo.length > 1;
+    grupo.forEach((fila, indice) => {
+      fila.elemento.classList.toggle("en-grupo", hay);
+      fila.elemento.classList.toggle("grupo-fin", hay && indice === grupo.length - 1);
+    });
+    let cabecera = cabecerasGrupo[base];
+    if (!hay) {
+      if (cabecera) cabecera.elemento.remove();
+      delete cabecerasGrupo[base];
+      return;
+    }
+    if (!cabecera) {
+      const elemento = crear(
+        '<div class="cabecera-grupo"><span class="titulo-grupo"></span><span class="contador-extra"></span><span class="nota-grupo"></span></div>'
+      );
+      cabecera = cabecerasGrupo[base] = { elemento, contador: $(".contador-extra", elemento) };
+      texto($(".titulo-grupo", elemento), NOMBRE_GRUPO[base]);
+      texto($(".nota-grupo", elemento), NOTA_GRUPO[base]);
+    }
+    const primera = grupo[0].elemento;
+    if (cabecera.elemento.nextElementSibling !== primera) primera.before(cabecera.elemento);
+    texto(cabecera.contador, String(grupo.length));
+    if (conAnimacion && !primeraVez) {
+      cabecera.contador.classList.remove("salto");
+      void cabecera.contador.offsetWidth;
+      cabecera.contador.classList.add("salto");
     }
   }
 

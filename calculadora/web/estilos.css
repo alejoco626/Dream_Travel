@@ -2760,19 +2760,6 @@ mark {
   text-transform: uppercase;
   white-space: nowrap;
 }
-.cuerpo-servicios .fila-servicio.extra {
-  position: relative;
-}
-.cuerpo-servicios .fila-servicio.extra::before {
-  content: "";
-  position: absolute;
-  left: 0;
-  top: 8px;
-  bottom: 8px;
-  width: 3px;
-  border-radius: 3px;
-  background: var(--celeste);
-}
 .agregar-extra,
 .enlace-descripcion {
   display: inline-flex;
@@ -2852,4 +2839,94 @@ mark {
 }
 .descripcion-extra [hidden] {
   display: none;
+}
+
+/* La primera línea de cada fila (nombre, total y quitar) mide lo mismo, así el monto queda alineado con el nombre
+   aunque debajo haya botones o la descripción. */
+.fila-servicio.con-extras {
+  align-items: start;
+  --linea: 36px;
+}
+.fila-servicio.con-extras .nombre-servicio {
+  display: flex;
+  align-items: center;
+  min-height: var(--linea);
+}
+.fila-servicio.con-extras .celda-monto,
+.fila-servicio.con-extras .celda-quitar {
+  min-height: var(--linea);
+}
+.marca-extra.es-principal {
+  background: var(--celeste);
+  border-color: var(--celeste);
+  color: #fff;
+}
+.marca-extra[hidden] {
+  display: none;
+}
+
+/* Bloque de varios Boletos o Diseñadores: encabezado con el conteo y una franja azul continua. */
+.cabecera-grupo {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 8px 12px 6px 16px;
+  border-radius: 10px 10px 0 0;
+  background: rgba(227, 242, 252, 0.45);
+  animation: entrar var(--lento) var(--curva);
+}
+.titulo-grupo {
+  color: var(--celeste);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+.nota-grupo {
+  color: var(--texto-secundario);
+  font-size: 12px;
+}
+.cuerpo-servicios .fila-servicio.en-grupo,
+.cuerpo-servicios .fila-servicio.en-grupo:nth-child(even of .fila-servicio) {
+  position: relative;
+  border-radius: 0;
+  background: rgba(227, 242, 252, 0.45);
+}
+.cuerpo-servicios .fila-servicio.en-grupo.grupo-fin {
+  border-radius: 0 0 10px 10px;
+}
+.cuerpo-servicios .fila-servicio.en-grupo.enfocada {
+  background: var(--resalte);
+}
+.cabecera-grupo::before,
+.cuerpo-servicios .fila-servicio.en-grupo::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 5px;
+  background: var(--celeste);
+}
+.cabecera-grupo::before {
+  border-top-left-radius: 10px;
+}
+.cuerpo-servicios .fila-servicio.en-grupo.grupo-fin::before {
+  border-bottom-left-radius: 10px;
+}
+/* Línea fina entre un Diseñador (o Boletos) y el siguiente. */
+.cuerpo-servicios .cabecera-grupo ~ .fila-servicio.en-grupo + .fila-servicio.en-grupo::after,
+.cuerpo-servicios .fila-servicio.en-grupo + .fila-servicio.en-grupo::after {
+  content: "";
+  position: absolute;
+  left: 16px;
+  right: 12px;
+  top: 0;
+  height: 1px;
+  background: var(--celeste-borde);
+}
+.fila-servicio.en-grupo .desglose-interior {
+  background: rgba(255, 255, 255, 0.8);
 }
