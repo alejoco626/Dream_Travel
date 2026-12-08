@@ -17,6 +17,11 @@ SECCIONES = (
 )
 
 NOVEDADES = {
+    "1.0.25": {
+        "cambios": [
+            "Las capturas de pantalla salen con mucha más resolución: al acercarlas el texto sigue nítido",
+        ],
+    },
     "1.0.24": {
         "nuevo": [
             "Nuevo servicio Extra IMP (impuestos extra), sin porcentaje agregado",

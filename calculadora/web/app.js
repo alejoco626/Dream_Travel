@@ -1535,6 +1535,15 @@
   }
 
   // ---------------------------------------------------------------- captura
+  /** La captura se dibuja a 3x (o más en pantallas densas) para que al acercarla el texto siga nítido; se limita para no pasar el tope del lienzo. */
+  const ESCALA_CAPTURA = 3;
+  const PIXELES_MAXIMOS = 36000000;
+  function escalaCaptura(elemento) {
+    const deseada = Math.max(ESCALA_CAPTURA, window.devicePixelRatio || 1);
+    const area = Math.max(1, elemento.scrollWidth * elemento.scrollHeight);
+    return Math.max(1, Math.min(deseada, Math.sqrt(PIXELES_MAXIMOS / area)));
+  }
+
   async function capturar() {
     const boton = $("#boton-captura");
     if (boton.disabled) return;
@@ -1546,7 +1555,7 @@
       const app = $("#app");
       const lienzo = await window.html2canvas(app, {
         backgroundColor: "#EEF2F6",
-        scale: Math.max(1, window.devicePixelRatio || 1),
+        scale: escalaCaptura(app),
         logging: false,
         onclone: prepararCaptura,
       });
