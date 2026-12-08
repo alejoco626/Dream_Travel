@@ -24,13 +24,7 @@ case "$(uname -m)" in
   *) echo "Procesador no compatible: $(uname -m)" >&2; exit 1 ;;
 esac
 
-# La calculadora necesita macOS 13 (Ventura) o mas nuevo: se avisa antes de descargar nada.
 VERSION_MAC="$(sw_vers -productVersion 2>/dev/null || echo 0)"
-if [ "${VERSION_MAC%%.*}" -lt 13 ] 2>/dev/null; then
-  echo "Este Mac tiene macOS $VERSION_MAC y la calculadora necesita macOS 13 (Ventura) o mas nuevo." >&2
-  echo "Si tu Mac permite actualizar: menu Apple > Preferencias del Sistema > Actualizacion de software." >&2
-  exit 1
-fi
 
 TEMPORAL="$(mktemp -d)"
 trap 'rm -rf "$TEMPORAL"' EXIT
@@ -45,6 +39,14 @@ curl -fL --progress-bar "$URL" -o "$TEMPORAL/calculadora.zip"
 
 echo "Instalando..."
 ditto -x -k "$TEMPORAL/calculadora.zip" "$TEMPORAL/app"
+
+# Se avisa antes de instalar si el macOS de este Mac es mas viejo de lo que la app declara como minimo.
+MINIMO="$(/usr/libexec/PlistBuddy -c 'Print :LSMinimumSystemVersion' "$TEMPORAL/app/$NOMBRE_APP/Contents/Info.plist" 2>/dev/null || echo 11.0)"
+if [ "${VERSION_MAC%%.*}" -lt "${MINIMO%%.*}" ] 2>/dev/null; then
+  echo "Este Mac tiene macOS $VERSION_MAC y esta version de la calculadora necesita macOS $MINIMO o mas nuevo." >&2
+  echo "Si tu Mac permite actualizar: menu Apple > Preferencias del Sistema > Actualizacion de software." >&2
+  exit 1
+fi
 if [ ! -d "$TEMPORAL/app/$NOMBRE_APP" ]; then
   echo "El archivo descargado no trae la aplicacion." >&2
   exit 1

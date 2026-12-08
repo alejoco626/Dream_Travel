@@ -44,7 +44,7 @@ Si la calculadora no abre, el detalle del error queda en
 
 ## Instalar en Mac
 
-Funciona en macOS 13 (Ventura) o más nuevo, con procesador Apple (M1 en adelante) o Intel.
+Funciona en macOS 11 (Big Sur) o más nuevo, con procesador Apple (M1 en adelante) o Intel. En macOS 11 y 12 conviene instalar la última actualización de Safari (Actualización de software): la pantalla de la calculadora usa el motor de Safari y se ve mejor con el más reciente.
 Abre la app **Terminal** (Launchpad › Otros › Terminal), pega esta línea y pulsa Enter:
 
 ```bash

@@ -123,6 +123,24 @@ jobs:
           --collect-all webview
           calculadora_dream_travel.py
 
+      - name: Revisar la version minima de macOS que piden los archivos
+        # Si algun archivo pide un macOS mas nuevo que el declarado, la app no abre en los Mac mas viejos.
+        run: |
+          find "$APP" -type f | while IFS= read -r archivo; do
+            file -b "$archivo" | grep -q "Mach-O" || continue
+            otool -l "$archivo" 2>/dev/null | awk -v f="$archivo" '
+              /cmd LC_BUILD_VERSION/ {m=1; next}
+              m && /minos/ {print $2, f; m=0}
+              /cmd LC_VERSION_MIN_MACOSX/ {v=1; next}
+              v && /version/ {print $2, f; v=0}'
+          done | sort -V > minimos.txt
+          echo "Los 5 archivos que piden el macOS mas nuevo:"; tail -5 minimos.txt
+          MAXIMO="$(tail -1 minimos.txt | cut -d' ' -f1)"
+          echo "Maximo pedido: ${MAXIMO:-ninguno}"
+          if [ -n "$MAXIMO" ] && [ "$(printf '%s\n11.0\n' "$MAXIMO" | sort -V | tail -1)" != "11.0" ]; then
+            echo "::warning::Hay archivos que piden macOS $MAXIMO: no abriran en macOS 11."
+          fi
+
       - name: Datos de la app y firma local
         # Sin cuenta de pago de Apple la app no se "notariza", pero si se firma de forma local
         # (obligatorio en Apple Silicon: una app sin firma no abre).
@@ -132,7 +150,7 @@ jobs:
           plutil -replace CFBundleDisplayName -string "Calculadora de viajes D&T" "$PLIST"
           plutil -replace CFBundleShortVersionString -string "$VERSION" "$PLIST"
           plutil -replace CFBundleVersion -string "$VERSION" "$PLIST"
-          plutil -replace LSMinimumSystemVersion -string "13.0" "$PLIST"
+          plutil -replace LSMinimumSystemVersion -string "11.0" "$PLIST"
           plutil -replace NSHumanReadableCopyright -string "Dream & Travel" "$PLIST"
           codesign --force --deep --sign - "$APP"
           codesign --verify --deep --strict "$APP"
