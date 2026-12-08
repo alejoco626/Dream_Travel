@@ -2,8 +2,8 @@
 # Instala o actualiza la Calculadora de viajes D&T en un Mac.
 # Se usa pegando UNA linea en la app Terminal:
 #   curl -fsSL https://raw.githubusercontent.com/alejoco626/Dream_Travel/main/instalar_mac.sh | bash
-# Para probar una version concreta (por ejemplo una de prueba), se le pasa la etiqueta:
-#   curl -fsSL https://raw.githubusercontent.com/alejoco626/Dream_Travel/main/instalar_mac.sh | bash -s -- v1.0.21-prueba
+# Para instalar una version concreta, se le pasa la etiqueta (por ejemplo v1.0.23):
+#   curl -fsSL https://raw.githubusercontent.com/alejoco626/Dream_Travel/main/instalar_mac.sh | bash -s -- v1.0.23
 # Al descargar con este comando, macOS no marca la app como "descargada de internet", asi que abre
 # sin avisos de seguridad. No hace falta cuenta de administrador: si /Applications no deja escribir,
 # la instala en la carpeta Aplicaciones de tu usuario.
@@ -23,6 +23,14 @@ case "$(uname -m)" in
   x86_64) ARCHIVO="Calculadora_DT_Mac_Intel.zip" ;;
   *) echo "Procesador no compatible: $(uname -m)" >&2; exit 1 ;;
 esac
+
+# La calculadora necesita macOS 13 (Ventura) o mas nuevo: se avisa antes de descargar nada.
+VERSION_MAC="$(sw_vers -productVersion 2>/dev/null || echo 0)"
+if [ "${VERSION_MAC%%.*}" -lt 13 ] 2>/dev/null; then
+  echo "Este Mac tiene macOS $VERSION_MAC y la calculadora necesita macOS 13 (Ventura) o mas nuevo." >&2
+  echo "Si tu Mac permite actualizar: menu Apple > Preferencias del Sistema > Actualizacion de software." >&2
+  exit 1
+fi
 
 TEMPORAL="$(mktemp -d)"
 trap 'rm -rf "$TEMPORAL"' EXIT
