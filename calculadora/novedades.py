@@ -26,7 +26,7 @@ NOVEDADES = {
             "La ventana de Funciones trae capturas de cada apartado",
         ],
         "cambios": [
-            "Rediseño con secciones más claras; la barra azul dice «Presupuesto general» y el panel «Pago y totales»",
+            "Rediseño con secciones más claras; la barra azul dice «Presupuesto general» y el panel «Detalles de pago»",
             "Conversión y ajuste de diseñador pasan a su propia caja, «Otras herramientas»",
             "Las capturas de pantalla salen con mucha más resolución",
             "«Nombre de referencia» ahora es «Nombre de la negociación»",
