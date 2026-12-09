@@ -81,6 +81,24 @@
     elemento.classList.add("cambio");
   }
 
+  const RETARDO_INDICADOR_MS = 150; // un trabajo más corto no muestra el indicador, para que no parpadee
+
+  /** Bloquea el botón mientras dura la tarea y, si tarda, le pone un indicador de carga. */
+  async function conCarga(boton, tarea) {
+    if (!boton || boton.dataset.ocupado) return undefined;
+    boton.dataset.ocupado = "1";
+    boton.setAttribute("aria-busy", "true");
+    const espera = setTimeout(() => boton.classList.add("cargando-boton"), RETARDO_INDICADOR_MS);
+    try {
+      return await tarea();
+    } finally {
+      clearTimeout(espera);
+      delete boton.dataset.ocupado;
+      boton.removeAttribute("aria-busy");
+      boton.classList.remove("cargando-boton");
+    }
+  }
+
   function reportar(detalle) {
     try {
       if (api) api.registrar_error_pagina(String(detalle));
@@ -1706,7 +1724,11 @@
     return Math.max(1, Math.min(deseada, Math.sqrt(PIXELES_MAXIMOS / area)));
   }
 
-  async function capturar() {
+  function capturar() {
+    return conCarga($("#boton-captura"), hacerCaptura);
+  }
+
+  async function hacerCaptura() {
     const boton = $("#boton-captura");
     if (boton.disabled) return;
     if (!(await exigirPago())) return;
@@ -1748,7 +1770,11 @@
   }
 
   /** Copia toda la cotización como texto para pegarla en otra calculadora. */
-  async function copiarDatos() {
+  function copiarDatos() {
+    return conCarga($("#boton-copiar-datos"), copiarCalculo);
+  }
+
+  async function copiarCalculo() {
     cerrarFlotante(true);
     const respuesta = await api.copiar_datos(estadoCompleto());
     if (!respuesta || !respuesta.ok) {
@@ -1766,7 +1792,11 @@
   }
 
   /** Pega los datos copiados desde otra calculadora (pide confirmar si ya hay datos escritos). */
-  async function pegarDatos() {
+  function pegarDatos() {
+    return conCarga($("#boton-pegar"), pegarCalculo);
+  }
+
+  async function pegarCalculo() {
     if (hayDialogo()) return;
     cerrarFlotante(true);
     const respuesta = await api.pegar_datos();
@@ -1985,7 +2015,7 @@
     const botonesCreados = botones.map((definicion) => {
       const boton = texto(crear(`<button type="button" class="boton ${definicion.clase || "suave"}"></button>`), definicion.texto);
       if (definicion.atajo) boton.append(texto(crear('<span class="atajo-boton"></span>'), definicion.atajo));
-      boton.addEventListener("click", () => (definicion.accion ? definicion.accion(cerrar, boton) : cerrar()));
+      boton.addEventListener("click", () => (definicion.accion ? conCarga(boton, () => definicion.accion(cerrar, boton)) : cerrar()));
       $(".acciones", capa).append(boton);
       return boton;
     });
@@ -2356,10 +2386,12 @@
     const enlace = $(".enlace", fila);
     texto($("span", enlace), registro.negociacion ? `Negociación ${registro.negociacion}` : "Abrir enlace");
     enlace.dataset.ayuda = registro.enlace;
-    enlace.addEventListener("click", async () => {
-      const r = await api.abrir_enlace(registro.enlace);
-      if (!r || !r.ok) avisar((r && r.mensaje) || "No se pudo abrir el enlace.", "error", 3000);
-    });
+    enlace.addEventListener("click", () =>
+      conCarga(enlace, async () => {
+        const r = await api.abrir_enlace(registro.enlace);
+        if (!r || !r.ok) avisar((r && r.mensaje) || "No se pudo abrir el enlace.", "error", 3000);
+      })
+    );
     texto($(".pers", fila), registro.personas);
     const [usd, q] = $$(".copiable", fila);
     texto(usd, registro.monto);
@@ -2369,8 +2401,10 @@
       etiqueta.dataset.ayuda = `Con descuento por pago en efectivo: ${registro.descuento}`;
       $(".linea-q", fila).prepend(etiqueta);
     }
-    $(".reabrir", fila).addEventListener("click", () => reabrir(registro));
-    $(".quitar", fila).addEventListener("click", async () => {
+    const botonReabrir = $(".reabrir", fila);
+    botonReabrir.addEventListener("click", () => conCarga(botonReabrir, () => reabrir(registro)));
+    const botonQuitar = $(".quitar", fila);
+    botonQuitar.addEventListener("click", () => conCarga(botonQuitar, async () => {
       const nombre = registro.referencia || (registro.negociacion ? `la negociación ${registro.negociacion}` : "esta negociación");
       const si = await confirmar({
         titulo: "¿Quitar del historial?",
@@ -2387,7 +2421,7 @@
       if (negociacionActual && negociacionActual.id === registro.id) negociacionActual = null;
       fila.classList.add("saliendo");
       setTimeout(alCambiar, 180);
-    });
+    }));
     fila.dataset.busqueda = [registro.referencia, registro.negociacion, registro.enlace, registro.personas, registro.monto, registro.hora]
       .join(" ")
       .toLowerCase();
@@ -2456,15 +2490,16 @@
       },
     });
     const buscar = $("#hist-buscar", contenido);
-    $("#hist-carpeta", contenido).addEventListener("click", () => api.abrir_carpeta("raiz"));
-    $("#hist-excel", contenido).addEventListener("click", async (evento) => {
-      const boton = evento.currentTarget;
-      boton.disabled = true;
-      const r = await api.exportar_historial();
-      boton.disabled = false;
-      if (r && r.ok) avisar(`Excel creado · ${r.archivo}`, "exito", 3200);
-      else avisar((r && r.mensaje) || "No se pudo crear el Excel.", "error", 4000);
-    });
+    const botonCarpeta = $("#hist-carpeta", contenido);
+    botonCarpeta.addEventListener("click", () => conCarga(botonCarpeta, () => api.abrir_carpeta("raiz")));
+    const botonExcel = $("#hist-excel", contenido);
+    botonExcel.addEventListener("click", () =>
+      conCarga(botonExcel, async () => {
+        const r = await api.exportar_historial();
+        if (r && r.ok) avisar(`Excel creado · ${r.archivo}`, "exito", 3200);
+        else avisar((r && r.mensaje) || "No se pudo crear el Excel.", "error", 4000);
+      })
+    );
 
     async function cargar() {
       const r = await refrescarInsignia();
@@ -2725,14 +2760,42 @@
     entradaFunciones.placeholder = "Buscar una función o un atajo (por ejemplo: captura, cuotas, Ctrl)";
     entradaFunciones.setAttribute("aria-label", "Buscar en funciones y atajos");
     let esperaFunciones = null;
+    // Resalta las palabras buscadas dentro de un elemento sin tocar su estructura (teclas, íconos)
+    const originales = new Map();
+    function resaltar(elemento, consulta) {
+      if (!originales.has(elemento)) originales.set(elemento, elemento.innerHTML);
+      elemento.innerHTML = originales.get(elemento);
+      if (!consulta) return;
+      const recorrido = document.createTreeWalker(elemento, NodeFilter.SHOW_TEXT);
+      const nodos = [];
+      while (recorrido.nextNode()) nodos.push(recorrido.currentNode);
+      nodos.forEach((nodo) => {
+        const trozos = Busqueda.marcar(nodo.data, consulta);
+        if (!trozos.some(([, resaltado]) => resaltado)) return;
+        const fragmento = document.createDocumentFragment();
+        trozos.forEach(([trozo, resaltado]) =>
+          fragmento.append(resaltado ? texto(document.createElement("mark"), trozo) : document.createTextNode(trozo))
+        );
+        nodo.replaceWith(fragmento);
+      });
+    }
+
     function filtrarFunciones(consulta) {
       const buscando = Boolean(consulta.trim());
       const resultado = buscando ? Busqueda.buscar(consulta, elementos) : null;
       const visibles = new Set(
         resultado ? [...resultado.coincidencias, ...resultado.relacionados, ...resultado.similares].map((e) => e.id) : elementos.map((e) => e.id)
       );
-      tarjetas.forEach((tarjeta, i) => (tarjeta.hidden = !visibles.has(`f${i}`)));
-      filasAtajos.forEach((par, i) => par.forEach((celda) => (celda.hidden = !visibles.has(`a${i}`))));
+      const termino = buscando ? consulta : "";
+      tarjetas.forEach((tarjeta, i) => {
+        tarjeta.hidden = !visibles.has(`f${i}`);
+        resaltar($("b", tarjeta), termino);
+        resaltar($("p", tarjeta), termino);
+      });
+      filasAtajos.forEach((par, i) => {
+        par.forEach((celda) => (celda.hidden = !visibles.has(`a${i}`)));
+        resaltar(par[1], termino);
+      });
       const hayAtajos = atajos.some((_, i) => visibles.has(`a${i}`));
       $$(".seccion-f", panelFunciones)[0].hidden = !hayAtajos;
       tablaAtajos.hidden = !hayAtajos;
@@ -2747,7 +2810,8 @@
       esperaFunciones = setTimeout(() => filtrarFunciones(entradaFunciones.value), RETARDO_BUSQUEDA_MS);
     });
     panelFunciones.enfocarBusqueda = () => entradaFunciones.focus();
-    $("#funciones-carpeta", panelFunciones).addEventListener("click", () => api.abrir_carpeta("raiz"));
+    const botonCarpetaFunciones = $("#funciones-carpeta", panelFunciones);
+    botonCarpetaFunciones.addEventListener("click", () => conCarga(botonCarpetaFunciones, () => api.abrir_carpeta("raiz")));
     const panelServicios = construirDiccionario();
     const ventana = crear(`
       <div class="funciones-ventana">
@@ -2804,15 +2868,15 @@
   // ---------------------------------------------------------------- eventos
   function conectarEventos() {
     $("#agregar-servicio").addEventListener("click", abrirMenuServicios);
-    $("#boton-calcular").addEventListener("click", () => calcular(true));
+    $("#boton-calcular").addEventListener("click", () => conCarga($("#boton-calcular"), () => calcular(true)));
     $("#boton-limpiar").addEventListener("click", limpiar);
     $("#boton-captura").addEventListener("click", capturar);
     $("#boton-copiar-datos").addEventListener("click", copiarDatos);
     $("#boton-pegar").addEventListener("click", pegarDatos);
-    $("#boton-guardar").addEventListener("click", abrirGuardar);
-    $("#boton-historial").addEventListener("click", abrirHistorial);
+    $("#boton-guardar").addEventListener("click", () => conCarga($("#boton-guardar"), abrirGuardar));
+    $("#boton-historial").addEventListener("click", () => conCarga($("#boton-historial"), abrirHistorial));
     $("#boton-funciones").addEventListener("click", () => abrirFunciones());
-    $("#enlace-carpeta").addEventListener("click", () => api.abrir_carpeta("raiz"));
+    $("#enlace-carpeta").addEventListener("click", () => conCarga($("#enlace-carpeta"), () => api.abrir_carpeta("raiz")));
     document.addEventListener("click", (evento) => {
       const cifra = evento.target.closest(".copiable");
       if (cifra && !window.getSelection().toString()) copiarCifra(cifra);

@@ -79,6 +79,7 @@
   --tooltip-fondo: #1f2937;
   --velo: rgba(15, 23, 42, 0.36);
   --texto-tenue: #9aa3ae;
+  --marca-busqueda: rgba(10, 106, 161, 0.14);
   --sobre-celeste: #ffffff;
   --resalte-fuerte: #d3eafa;
   --grupo-fondo: rgba(227, 242, 252, 0.6);
@@ -145,6 +146,7 @@
   --tooltip-fondo: #11151a;
   --velo: rgba(10, 12, 15, 0.6);
   --texto-tenue: #7d858f;
+  --marca-busqueda: rgba(106, 184, 232, 0.24);
   --sobre-celeste: #0f2433;
   --resalte-fuerte: #3c5066;
   --grupo-fondo: rgba(106, 184, 232, 0.1);
@@ -2430,13 +2432,11 @@ kbd {
   color: var(--marca-texto);
 }
 mark {
-  background: transparent;
+  background: var(--marca-busqueda);
   color: inherit;
-  font-weight: 700;
-  text-decoration: underline;
-  text-decoration-color: rgba(10, 106, 161, 0.45);
-  text-decoration-thickness: 2px;
-  text-underline-offset: 3px;
+  border-radius: 4px;
+  padding: 0 2px;
+  margin: 0 -2px;
 }
 /* Al elegir: se hunde y regresa */
 .opcion-lista.hundiendose {
@@ -3337,4 +3337,80 @@ mark {
 }
 .sin-resultados[hidden] {
   display: none;
+}
+
+/* ---------------------------------------------------------------- reacción de los botones
+   Al presionar se hunden un poco; al pasar el mouse cambian de color con una transición corta. */
+.segmento,
+.cuota,
+.enlace-carpeta,
+.pie-selector,
+.dia,
+.pestana,
+.dic-cabeza,
+.opcion-lista,
+[data-paso] {
+  transition: background-color var(--rapido) ease, color var(--rapido) ease, border-color var(--rapido) ease,
+    box-shadow var(--rapido) ease, opacity var(--rapido) ease, transform var(--rapido) var(--curva);
+}
+.segmento:not(:disabled):active,
+.cuota:not(:disabled):active,
+.dia:not(.fuera):active,
+[data-paso]:not(:disabled):active {
+  transform: scale(0.94);
+}
+.enlace-carpeta:not(:disabled):active,
+.pie-selector:not(:disabled):active,
+.pestana:not(:disabled):active,
+.dic-cabeza:not(:disabled):active,
+.opcion-lista:not(:disabled):active {
+  transform: scale(0.985);
+}
+
+/* Botón esperando una respuesta: queda bloqueado y muestra un indicador que gira */
+[aria-busy="true"] {
+  cursor: progress;
+}
+.cargando-boton {
+  --giro: var(--marca-texto);
+  position: relative;
+  pointer-events: none;
+  color: transparent !important;
+}
+.cargando-boton.primario,
+.cargando-boton.peligro {
+  --giro: #fff;
+}
+.cargando-boton.peligro {
+  --giro: var(--acento-texto);
+}
+.boton-banda.cargando-boton {
+  --giro: #fff;
+}
+.cargando-boton svg,
+.cargando-boton .atajo-boton {
+  opacity: 0;
+}
+.cargando-boton::after {
+  content: "";
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 16px;
+  height: 16px;
+  margin: -8px 0 0 -8px;
+  border: 2px solid var(--giro);
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: girar 700ms linear infinite;
+}
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cargando-boton::after {
+    animation-duration: 1800ms !important;
+  }
 }
