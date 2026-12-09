@@ -22,7 +22,7 @@ import traceback
 import unicodedata
 from datetime import date, datetime
 
-from . import actualizador, fechas, historial, novedades, plataforma
+from . import actualizador, fechas, historial, novedades, plataforma, preferencias
 from .calculo import (
     CLAVE_TOTAL,
     costos_cotizados,
@@ -56,6 +56,12 @@ from .config import (
     NOMBRES_TIPO,
     PESOS_REPARTO,
     PROPORCION_COSTO,
+    BANCO_INDUSTRIAL,
+    OTROS_BANCOS,
+    RECARGO_VISACUOTAS,
+    SERVICIOS_PAGO_INMEDIATO,
+    VISACUOTAS_MAXIMO,
+    VISACUOTAS_TOPE,
     REFERENCIAS_MISCELANEO,
     REFERENCIAS_SERVICIO,
     REPARTIR_POR_DEFECTO,
@@ -259,21 +265,61 @@ def clave_columna_grupo(activos):
     return CLAVE_ADULTOS
 
 
-def monto_para_reservar(servicios, activos, repartir=False):
-    """Precio bruto de los boletos para todo el grupo: la columna de boletos que suma a
-    todas las personas (o el total, al repartir), dividida entre su proporción de costo
-    (0.80). Suma también los boletos extra. None si algún monto no es válido."""
-    todos = [s for s in servicios if s.get("base") == SERVICIO_BOLETOS]
+def servicios_de_reserva(servicios, activos, repartir=False):
+    """Lo que se paga al reservar: boletos (con sus extras), seguro y entradas a eventos.
+
+    Cada servicio es el monto de su columna de grupo (o el total, al repartir) dividido entre
+    su proporción de costo. Devuelve [(nombre, monto)] solo con los que tienen monto, o None
+    si algún monto no es válido.
+    """
     clave = CLAVE_TOTAL if repartir else clave_columna_grupo(activos)
-    total = 0.0
-    for boletos in todos:
+    incluidos = (SERVICIO_BOLETOS,) + SERVICIOS_PAGO_INMEDIATO
+    montos = {base: 0.0 for base in incluidos}
+    for servicio in servicios:
+        base = servicio.get("base")
+        if base not in montos:
+            continue
         try:
-            total += leer_monto(str((boletos.get("montos") or {}).get(clave, ""))) / PROPORCION_COSTO[
-                SERVICIO_BOLETOS
-            ]
+            montos[base] += leer_monto(str((servicio.get("montos") or {}).get(clave, ""))) / PROPORCION_COSTO[base]
         except ValueError:
             return None
-    return total
+    return [(NOMBRES_SERVICIO[base], monto) for base, monto in montos.items() if monto > 0]
+
+
+def monto_para_reservar(servicios, activos, repartir=False):
+    """Suma de lo que se paga al reservar; None si algún monto no es válido."""
+    incluidos = servicios_de_reserva(servicios, activos, repartir)
+    if incluidos is None:
+        return None
+    return sum(monto for _, monto in incluidos)
+
+
+def leer_cuotas(texto):
+    digitos = "".join(c for c in str(texto or "") if c.isdigit())
+    cuotas = int(digitos) if digitos else 0
+    return cuotas if 1 <= cuotas <= VISACUOTAS_TOPE else None
+
+
+def calcular_visacuotas(estado, total_pvp):
+    """Cuota mensual con visacuotas; pasado el máximo del banco se suma el 5% al total."""
+    datos = estado.get("visacuotas")
+    if not isinstance(datos, dict) or not datos.get("activo"):
+        return {"activo": False}
+    banco = BANCO_INDUSTRIAL if datos.get("banco") == BANCO_INDUSTRIAL else OTROS_BANCOS
+    maximo = VISACUOTAS_MAXIMO[banco]
+    cuotas = leer_cuotas(datos.get("cuotas"))
+    resultado = {"activo": True, "banco": banco, "maximo": maximo, "cuotas": cuotas}
+    if cuotas is None:
+        return resultado
+    recargo = total_pvp * RECARGO_VISACUOTAS if cuotas > maximo else 0.0
+    total = total_pvp + recargo
+    resultado.update(
+        con_recargo=cuotas > maximo,
+        recargo=dinero(recargo),
+        total=dinero(total),
+        cuota=dinero(total / cuotas),
+    )
+    return resultado
 
 
 def hoy():
@@ -356,6 +402,10 @@ def calcular_estado(estado):
         "activos": activos,
         "cantidades": cantidades,
         "monto_reserva": "—" if reserva is None else dinero(reserva),
+        "servicios_reserva": [
+            {"nombre": nombre, "monto": dinero(monto)}
+            for nombre, monto in (servicios_de_reserva(servicios, activos, repartir) or [])
+        ],
         "pago": resultado_pago(estado),
     }
 
@@ -402,6 +452,7 @@ def calcular_estado(estado):
         "descuento": dinero(precios.total_descuento),
         "descuento_q": formato_quetzales(precios.total_descuento_q),
     }
+    resultado["visacuotas"] = calcular_visacuotas(estado, precios.total_pvp)
     resultado["ajuste"] = calcular_ajuste(precios.pvp[ADULTOS], estado.get("ajuste_nuevo"), cantidades, redondear)
     resultado["desglose"] = filas_desglose(presupuesto)
     resultado["reparto"] = reparto_por_servicio(presupuesto)
@@ -532,7 +583,7 @@ def convertir_quetzales(texto):
 # ---------------------------------------------------------------- historial
 CLAVES_ESTADO = (
     "personas", "servicios", "redondear", "repartir", "no_reembolsable",
-    "fecha_viaje", "fecha_cancelacion", "ajuste_nuevo", "con_descuento",
+    "fecha_viaje", "fecha_cancelacion", "ajuste_nuevo", "con_descuento", "visacuotas",
 )
 
 
@@ -861,6 +912,7 @@ class Api:
     def inicio(self):
         configuracion = configuracion_inicial()
         configuracion["novedades"] = notas_de_novedades()
+        configuracion["tema"] = preferencias.leer_tema()
         try:  # la carpeta y el cambio de mes nunca deben impedir que abra la calculadora
             self._historial.preparar_carpetas()
             configuracion["historial"] = resumen_historial(self._historial.resumen())
@@ -922,6 +974,11 @@ class Api:
         if not copiada and not guardada:
             return {"ok": False, "mensaje": "No se pudo copiar ni guardar la captura."}
         return {"ok": True, "copiada": bool(copiada), "archivo": guardada}
+
+    @con_registro
+    def guardar_tema(self, tema):
+        """Recuerda si el usuario prefiere el tema claro o el oscuro."""
+        return preferencias.guardar_tema(tema)
 
     @con_registro
     def convertir_moneda(self, texto, origen="GTQ"):

@@ -4,6 +4,16 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Calculadora de viajes D&amp;T</title>
+    <script>
+      // Tema guardado en esta ventana, para que no parpadee al abrir; la preferencia definitiva llega desde Python.
+      try {
+        const guardado = localStorage.getItem("tema");
+        const oscuro = guardado ? guardado === "oscuro" : matchMedia("(prefers-color-scheme: dark)").matches;
+        document.documentElement.dataset.tema = oscuro ? "oscuro" : "claro";
+      } catch (_) {
+        document.documentElement.dataset.tema = "claro";
+      }
+    </script>
     <link rel="stylesheet" href="estilos.css" />
   </head>
   <body>
@@ -42,6 +52,8 @@
       <symbol id="i-etiqueta" viewBox="0 0 24 24"><path d="M4 12V5a1 1 0 0 1 1-1h7l8 8-8 8z" /><circle cx="8.5" cy="8.5" r="1.3" /></symbol>
       <symbol id="i-ajuste" viewBox="0 0 24 24"><path d="M5 7h9M18 7h1M5 17h3M12 17h7" /><circle cx="16" cy="7" r="2" /><circle cx="10" cy="17" r="2" /></symbol>
       <symbol id="i-moneda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5v1.5M12 16v1.5" /></symbol>
+      <symbol id="i-luna" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></symbol>
+      <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></symbol>
       <symbol id="i-alerta" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" />
       </symbol>
@@ -57,6 +69,9 @@
           </button>
           <button class="boton-banda" id="boton-funciones" type="button" data-ayuda="Qué hace cada función, atajos de teclado y diccionario de servicios · F1">
             <svg class="icono"><use href="#i-funciones" /></svg><span class="texto-banda">Funciones<span class="texto-largo"> y especificaciones</span></span>
+          </button>
+          <button class="boton-banda solo-icono" id="boton-tema" type="button" aria-label="Cambiar entre modo claro y oscuro" data-ayuda="Modo claro / oscuro">
+            <svg class="icono icono-luna"><use href="#i-luna" /></svg><svg class="icono icono-sol"><use href="#i-sol" /></svg>
           </button>
         </div>
         <div class="reloj">
@@ -156,8 +171,11 @@
               </div>
               </div>
               <div class="reserva">
-                <span class="etiqueta">Monto para reservar</span>
-                <span class="valor copiable" id="monto-reserva">$ 0.00</span>
+                <div class="reserva-monto">
+                  <span class="etiqueta">Monto para reservar</span>
+                  <span class="valor copiable" id="monto-reserva">$ 0.00</span>
+                </div>
+                <ul class="reserva-incluye" id="reserva-incluye" aria-label="Servicios incluidos" hidden></ul>
               </div>
             </div>
           </section>
@@ -180,7 +198,7 @@
 
         <!-- PANEL DE RESULTADOS -->
         <aside class="tarjeta panel" id="panel">
-          <h2 class="titulo-seccion">POR PERSONA</h2>
+          <h2 class="titulo-seccion">Presupuesto general</h2>
           <div class="opciones-panel">
             <label class="interruptor" data-ayuda="Redondea cada precio al entero más próximo (50.49 → 50, 50.50 → 51)">
               <input type="checkbox" class="oculto-accesible" id="redondear" checked />
@@ -214,6 +232,45 @@
                     <div class="etiqueta">Con descuento · efectivo</div>
                     <div class="cifra copiable" id="total-descuento">$ 0.00</div>
                     <div class="secundario copiable" id="total-descuento-q">Q 0.00</div>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <!-- Visacuotas: cuota mensual según el banco -->
+            <section class="bloque-visacuotas" aria-labelledby="t-visacuotas">
+              <div class="cabeza-visacuotas">
+                <h3 class="subtitulo" id="t-visacuotas">Visacuotas</h3>
+                <label class="interruptor" data-ayuda="Calcula la cuota mensual y avisa si se pasa del máximo sin recargo">
+                  <input type="checkbox" class="oculto-accesible" id="visa-activo" aria-labelledby="t-visacuotas" />
+                  <span class="riel"></span>
+                </label>
+              </div>
+              <div class="plegable cerrado" id="bloque-visacuotas">
+                <div class="interior">
+                  <div class="cuerpo-visacuotas">
+                    <div class="segmentos" role="radiogroup" aria-label="Banco">
+                      <button class="segmento activo" type="button" role="radio" aria-checked="true" data-banco="BI">Banco Industrial</button>
+                      <button class="segmento" type="button" role="radio" aria-checked="false" data-banco="OTROS">Otros bancos</button>
+                    </div>
+                    <div class="campo-cuotas">
+                      <label for="visa-cuotas">Cantidad de cuotas</label>
+                      <div class="grupo">
+                        <input class="campo" id="visa-cuotas" inputmode="numeric" maxlength="2" placeholder="Ej.: 12" autocomplete="off" />
+                        <button class="boton-icono" id="visa-escala" type="button" aria-expanded="false" aria-label="Ver escala de cuotas" data-ayuda="Ver escala de cuotas">
+                          <svg class="icono"><use href="#i-chevron" /></svg>
+                        </button>
+                      </div>
+                      <div class="plegable cerrado" id="bloque-escala">
+                        <div class="interior"><div class="escala" id="escala-cuotas" role="listbox" aria-label="Cuotas"></div></div>
+                      </div>
+                      <p class="aviso-cuotas" id="aviso-cuotas" hidden></p>
+                    </div>
+                    <dl class="resultado-visacuotas" id="resultado-visacuotas" hidden>
+                      <div><dt>Cuota mensual</dt><dd class="copiable" id="visa-cuota">$ 0.00</dd></div>
+                      <div class="con-recargo" id="visa-fila-recargo"><dt>Recargo 5%</dt><dd class="copiable" id="visa-recargo">$ 0.00</dd></div>
+                      <div><dt>Total a pagar</dt><dd class="copiable" id="visa-total">$ 0.00</dd></div>
+                    </dl>
                   </div>
                 </div>
               </div>
@@ -261,10 +318,10 @@
           Historial y capturas en Documentos › Calculadora D&amp;T</button>
         · Versión <span id="version"></span>
         <div class="acciones-pie">
-          <button class="boton-captura" id="boton-pegar" type="button" data-ayuda="Pegar los datos copiados de otra calculadora" aria-label="Pegar datos de otra calculadora">
+          <button class="boton-captura" id="boton-pegar" type="button" data-ayuda="Pegar cálculo" aria-label="Pegar cálculo">
             <svg class="icono"><use href="#i-pegar" /></svg>
           </button>
-          <button class="boton-captura" id="boton-copiar-datos" type="button" data-ayuda="Copiar todos los datos para pegarlos en otra calculadora" aria-label="Copiar datos para otra calculadora">
+          <button class="boton-captura" id="boton-copiar-datos" type="button" data-ayuda="Copiar cálculo" aria-label="Copiar cálculo">
             <svg class="icono"><use href="#i-copiar" /></svg>
           </button>
           <button class="boton-captura" id="boton-captura" type="button" data-ayuda="Copiar y guardar captura de toda la calculadora · Ctrl + Shift + S" aria-label="Copiar y guardar captura de toda la calculadora">

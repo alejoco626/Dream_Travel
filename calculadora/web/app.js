@@ -108,6 +108,7 @@
       $$("[data-ayuda]").forEach((elemento) => (elemento.dataset.ayuda = aPlataforma(elemento.dataset.ayuda)));
     }
     texto($("#titulo"), config.titulo);
+    if (config.tema) aplicarTema(config.tema, false);
     texto($("#version"), config.version);
     construirPersonas();
     construirPorPersona();
@@ -1302,6 +1303,7 @@
       fecha_viaje: $("#fecha-viaje").value,
       fecha_cancelacion: $("#fecha-cancelacion").value,
       ajuste_nuevo: $("#ajuste-nuevo").value,
+      visacuotas: leerVisacuotas(),
     };
   }
 
@@ -1318,6 +1320,7 @@
     if (mia !== secuencia || !resultado) return; // llegó otra respuesta más nueva
 
     if (resultado.monto_reserva !== undefined) poner($("#monto-reserva"), resultado.monto_reserva);
+    if (resultado.servicios_reserva) mostrarServiciosReserva(resultado.servicios_reserva);
     if (resultado.pago) mostrarPago(resultado.pago);
     $$(".fila-servicio .campo.invalido").forEach((campo) => campo.classList.remove("invalido"));
 
@@ -1353,7 +1356,7 @@
     $("#t-pago").scrollIntoView({ behavior: "smooth", block: "center" });
     const aviso = $("#aviso-pago");
     aviso.className = "aviso-pago error";
-    poner(aviso, pendiente.mensaje);
+    ponerAvisoPago(aviso, pendiente.mensaje);
     avisar(pendiente.mensaje, "error", 4200);
     campo.focus();
   }
@@ -1370,11 +1373,41 @@
     if (!pago.visible) return;
     if (escribiendo) {
       aviso.className = "aviso-pago neutro";
-      poner(aviso, "Escribe la fecha completa: dd/mm/aaaa.");
+      ponerAvisoPago(aviso, "Escribe la fecha completa: dd/mm/aaaa.");
       return;
     }
     aviso.className = `aviso-pago ${pago.tono}`;
-    poner(aviso, pago.texto);
+    ponerAvisoPago(aviso, pago.texto, pago.plazo);
+  }
+
+  /** Fecha de pago arriba y, en letra pequeña, el tiempo que queda para pagar. */
+  function ponerAvisoPago(aviso, principal, secundario = "") {
+    const clave = `${principal}|${secundario}`;
+    if (aviso.dataset.contenido === clave) return;
+    aviso.dataset.contenido = clave;
+    aviso.replaceChildren(texto(crear("<strong></strong>"), principal));
+    if (secundario) aviso.append(texto(crear("<small></small>"), secundario));
+    if (primeraVez) return;
+    aviso.classList.remove("cambio");
+    void aviso.offsetWidth;
+    aviso.classList.add("cambio");
+  }
+
+  /** Servicios que se pagan al reservar, cada uno con su monto. */
+  function mostrarServiciosReserva(servicios) {
+    const lista = $("#reserva-incluye");
+    const clave = JSON.stringify(servicios);
+    if (lista.dataset.contenido === clave) return;
+    lista.dataset.contenido = clave;
+    lista.replaceChildren(
+      ...servicios.map((servicio) => {
+        const item = crear('<li><span class="nombre"></span><span class="monto"></span></li>');
+        texto($(".nombre", item), servicio.nombre);
+        texto($(".monto", item), servicio.monto);
+        return item;
+      })
+    );
+    lista.hidden = servicios.length === 0;
   }
 
   /** Clic en una cifra: se copia tal como se ve ("$ 1,161.00" o "Q 9,149.00"). */
@@ -1392,6 +1425,133 @@
     avisar(`Copiado: ${cifra}`, "exito", 1300);
   }
 
+  // ---------------------------------------------------------------- tema
+  function aplicarTema(tema, animar = true) {
+    const raiz = document.documentElement;
+    if (animar) {
+      raiz.classList.add("cambiando-tema");
+      setTimeout(() => raiz.classList.remove("cambiando-tema"), 260);
+    }
+    raiz.dataset.tema = tema;
+    try {
+      localStorage.setItem("tema", tema);
+    } catch (_) {
+      /* sin almacenamiento en la ventana: queda solo la preferencia de Python */
+    }
+  }
+
+  function alternarTema() {
+    const nuevo = document.documentElement.dataset.tema === "oscuro" ? "claro" : "oscuro";
+    aplicarTema(nuevo);
+    api.guardar_tema(nuevo);
+  }
+
+  // ---------------------------------------------------------------- visacuotas
+  const MAXIMO_CUOTAS = { BI: 18, OTROS: 12 };
+  const RECARGO_CUOTAS = "5%";
+  let bancoVisa = "BI";
+
+  function leerVisacuotas() {
+    return { activo: $("#visa-activo").checked, banco: bancoVisa, cuotas: $("#visa-cuotas").value };
+  }
+
+  function elegirBanco(banco, recalcular = true) {
+    bancoVisa = banco;
+    $$("#bloque-visacuotas .segmento").forEach((boton) => {
+      const activo = boton.dataset.banco === banco;
+      boton.classList.toggle("activo", activo);
+      boton.setAttribute("aria-checked", String(activo));
+    });
+    dibujarEscala();
+    if (recalcular) calcular(false);
+  }
+
+  /** Botones del 1 al máximo del banco; el elegido queda marcado. */
+  function dibujarEscala() {
+    const escala = $("#escala-cuotas");
+    const actual = Number($("#visa-cuotas").value);
+    escala.replaceChildren();
+    for (let n = 1; n <= MAXIMO_CUOTAS[bancoVisa]; n++) {
+      const boton = crear(`<button class="cuota" type="button" role="option">${n}</button>`);
+      boton.setAttribute("aria-selected", String(n === actual));
+      boton.classList.toggle("elegida", n === actual);
+      escala.append(boton);
+    }
+  }
+
+  function alternarEscala(abrir) {
+    const abierta = abrir ?? $("#bloque-escala").classList.contains("cerrado");
+    $("#bloque-escala").classList.toggle("cerrado", !abierta);
+    $("#visa-escala").setAttribute("aria-expanded", String(abierta));
+    $("#visa-escala").classList.toggle("abierto", abierta);
+  }
+
+  function cargarVisacuotas(datos) {
+    const visa = datos || {};
+    $("#visa-activo").checked = Boolean(visa.activo);
+    $("#visa-cuotas").value = visa.cuotas || "";
+    $("#bloque-visacuotas").classList.toggle("cerrado", !visa.activo);
+    alternarEscala(false);
+    elegirBanco(visa.banco === "OTROS" ? "OTROS" : "BI", false);
+    mostrarVisacuotas({ activo: Boolean(visa.activo) });
+  }
+
+  function mostrarVisacuotas(visa) {
+    const resultado = $("#resultado-visacuotas");
+    const aviso = $("#aviso-cuotas");
+    $("#bloque-visacuotas").classList.toggle("cerrado", !(visa && visa.activo));
+    const cuotas = $("#visa-cuotas");
+    $("#visa-cuotas").classList.toggle("invalido", Boolean(visa && visa.activo && cuotas.value && visa.cuotas === null));
+    if (!visa || !visa.activo || !visa.cuotas) {
+      resultado.hidden = true;
+      aviso.hidden = !(visa && visa.activo && cuotas.value);
+      if (!aviso.hidden) {
+        aviso.className = "aviso-cuotas peligro";
+        texto(aviso, "Escribe un número de cuotas entre 1 y 99.");
+      }
+      return;
+    }
+    resultado.hidden = false;
+    $("#visa-fila-recargo").hidden = !visa.con_recargo;
+    poner($("#visa-cuota"), visa.cuota);
+    poner($("#visa-recargo"), visa.recargo);
+    poner($("#visa-total"), visa.total);
+    aviso.hidden = false;
+    if (visa.con_recargo) {
+      aviso.className = "aviso-cuotas alerta";
+      texto(aviso, `Pasa de ${visa.maximo} cuotas: se agrega ${RECARGO_CUOTAS} de recargo.`);
+    } else {
+      aviso.className = "aviso-cuotas exito";
+      texto(aviso, `Hasta ${visa.maximo} cuotas sin recargo.`);
+    }
+  }
+
+  function conectarVisacuotas() {
+    $("#visa-activo").addEventListener("change", () => {
+      $("#bloque-visacuotas").classList.toggle("cerrado", !$("#visa-activo").checked);
+      calcular(false);
+    });
+    $$("#bloque-visacuotas .segmento").forEach((boton) =>
+      boton.addEventListener("click", () => elegirBanco(boton.dataset.banco))
+    );
+    const cuotas = $("#visa-cuotas");
+    cuotas.addEventListener("input", () => {
+      cuotas.value = cuotas.value.replace(/\D/g, "").slice(0, 2);
+      dibujarEscala();
+      programarCalculo();
+    });
+    $("#visa-escala").addEventListener("click", () => alternarEscala());
+    $("#escala-cuotas").addEventListener("click", (evento) => {
+      const boton = evento.target.closest(".cuota");
+      if (!boton) return;
+      cuotas.value = boton.textContent;
+      dibujarEscala();
+      alternarEscala(false);
+      calcular(false);
+    });
+    dibujarEscala();
+  }
+
   function mostrarResultados(resultado) {
     Object.entries(resultado.por_persona).forEach(([tipo, valores]) => {
       const bloque = $(`#por-persona .bloque-tipo[data-tipo="${tipo}"]`);
@@ -1402,6 +1562,7 @@
     poner($("#total-pvp-q"), resultado.totales.pvp_q);
     poner($("#total-descuento"), resultado.totales.descuento);
     poner($("#total-descuento-q"), resultado.totales.descuento_q);
+    mostrarVisacuotas(resultado.visacuotas);
     poner($("#ajuste-actual"), resultado.ajuste.actual);
     poner($("#ajuste-diferencia"), resultado.ajuste.diferencia);
     (resultado.reparto || []).forEach((valores, indice) => dibujarReparto(filas[indice], valores));
@@ -1523,6 +1684,7 @@
     $("#fecha-viaje").value = "";
     $("#fecha-cancelacion").value = "";
     $("#ajuste-nuevo").value = "";
+    cargarVisacuotas(null);
     $("#convertir-q").value = "";
     $("#convertir-q").classList.remove("invalido");
     window.__ponerOrigenConversion?.("GTQ");
@@ -1554,7 +1716,7 @@
     try {
       const app = $("#app");
       const lienzo = await window.html2canvas(app, {
-        backgroundColor: "#EEF2F6",
+        backgroundColor: getComputedStyle(document.body).getPropertyValue("--lienzo").trim() || "#EEF2F6",
         scale: escalaCaptura(app),
         logging: false,
         onclone: prepararCaptura,
@@ -2016,6 +2178,7 @@
     $("#fecha-viaje").value = estado.fecha_viaje || "";
     $("#fecha-cancelacion").value = estado.fecha_cancelacion || "";
     $("#ajuste-nuevo").value = estado.ajuste_nuevo || "";
+    cargarVisacuotas(estado.visacuotas);
     actualizarColumnas();
     calcular(false);
   }
@@ -2058,7 +2221,7 @@
           <span class="ayuda-campo" id="guardar-ayuda">Pega el enlace de la negociación.</span>
         </div>
         <div class="form-campo">
-          <label for="guardar-referencia">Nombre de referencia <span>(opcional)</span></label>
+          <label for="guardar-referencia">Nombre de la negociación <span>(opcional)</span></label>
           <input class="campo" id="guardar-referencia" autocomplete="off" maxlength="80" placeholder="Ej.: Familia López · Cancún" />
         </div>
         <div class="resumen-guardar">
@@ -2187,7 +2350,7 @@
       </div>`);
     texto($(".hora", fila), registro.hora);
     const ref = $(".ref", fila);
-    texto(ref, registro.referencia || "Sin referencia");
+    texto(ref, registro.referencia || "Sin nombre");
     ref.classList.toggle("vacia", !registro.referencia);
     if (registro.referencia) ref.title = registro.referencia;
     const enlace = $(".enlace", fila);
@@ -2271,7 +2434,7 @@
           <div class="chip-dato"><div class="et">Hoy</div><div class="v"><span id="hist-hoy">—</span><small class="copiable" id="hist-hoy-total"></small></div></div>
         </div>
         <div class="barra-hist">
-          <label class="buscar">${icono("i-buscar")}<input class="campo" id="hist-buscar" autocomplete="off" placeholder="Buscar por referencia, número o monto" /></label>
+          <label class="buscar">${icono("i-buscar")}<input class="campo" id="hist-buscar" autocomplete="off" placeholder="Buscar por nombre, número o monto" /></label>
           <span class="espacio"></span>
           <button type="button" class="boton suave" id="hist-carpeta">${icono("i-carpeta")}Abrir carpeta</button>
           <button type="button" class="boton suave" id="hist-excel">${icono("i-excel")}Exportar a Excel</button>
@@ -2328,7 +2491,7 @@
       if (!r.cantidad) {
         nueva.append(crear(`<div class="vacio-hist">${icono("i-reloj")}<div>Todavía no hay negociaciones este mes.</div><div>Usa <b>Guardar</b> o <kbd>${aPlataforma("Ctrl")}</kbd>+<kbd>G</kbd> para agregar la primera.</div></div>`));
       } else {
-        nueva.append(crear('<div class="fila-hist encab-hist"><span>Hora</span><span>Referencia</span><span>Enlace de negociación</span><span>Personas</span><span style="text-align:right">Monto</span><span></span></div>'));
+        nueva.append(crear('<div class="fila-hist encab-hist"><span>Hora</span><span>Nombre</span><span>Enlace de negociación</span><span>Personas</span><span style="text-align:right">Monto</span><span></span></div>'));
         r.dias.forEach((dia) => {
           const grupo = crear('<div class="grupo-dia"><div class="dia-hist"><b></b><span class="cuenta"></span><span class="tot copiable"></span></div></div>');
           texto($("b", grupo), dia.titulo);
@@ -2494,20 +2657,23 @@
         .split("+")
         .map((t) => `<kbd>${t}</kbd>`)
         .join("+");
+    // [ícono, título, descripción, imagen opcional de img/guia]
     const funciones = [
-      ["i-copiar", "Copiar y pegar datos", "Junto a la cámara: «Copiar» guarda todos los datos de la cotización y «Pegar» los carga en otra calculadora abierta, para hacer una cotización parecida cambiando solo diseñador, boletos u otros montos."],
-      ["i-camara", "Tomar captura", `Copia la calculadora completa como imagen y la guarda en la carpeta Capturas con fecha, referencia, personas y monto. ${atajo("Ctrl", "Shift", "S")}`],
-      ["i-guardar", "Guardar negociación", `Guarda el enlace de Bitrix24, una referencia opcional, el Total PVP y toda la configuración. ${atajo("Ctrl", "G")}`],
+      ["i-mas", "Boletos y diseñadores extra", "Con «Boleto extra» y «Diseñador extra» agregas todos los que necesites. Quedan agrupados con su conteo, cada uno con el mismo porcentaje que el principal, y puedes ponerles una descripción.", "servicios"],
+      ["i-moneda", "Visacuotas", "Elige el banco y la cantidad de cuotas (con la escala o escribiéndola). Banco Industrial permite hasta 18 sin recargo y los demás bancos hasta 12; si pasas ese máximo se agrega un 5 % y se muestra la cuota mensual.", "visacuotas"],
+      ["i-calendario", "Monto para reservar y fecha de pago", "El monto suma los boletos, el seguro y las entradas a eventos, cada uno con su porcentaje, y a un lado ves qué servicios incluye. La fecha de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda.", "pago"],
+      ["i-lista", "Presupuesto general", "Precio por persona, total en dólares y quetzales, y la cuota de visacuotas. Toca cualquier cifra para copiarla tal como se ve.", "presupuesto"],
+      ["i-lista", "Desglose", "Costo y PVP de cada servicio. Siempre sale en la captura, aunque esté plegado.", "desglose"],
+      ["i-guardar", "Guardar negociación", `Guarda el enlace de Bitrix24, el nombre de la negociación (opcional), el Total PVP y toda la configuración. ${atajo("Ctrl", "G")}`, "guardar"],
+      ["i-intercambiar", "Conversión y ajuste de diseñador", `La conversión pasa quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. El ajuste compara el precio por adulto que quieres ofrecer contra el actual. Ninguno cambia el presupuesto.`, "herramientas"],
+      ["i-luna", "Modo claro y oscuro", "El botón de la luna, arriba a la derecha, cambia el tema. La calculadora recuerda tu elección.", "tema_oscuro"],
       ["i-reloj", "Historial", `Negociaciones del mes por día. Abre el enlace o copia montos con un clic, y reabre cualquier cotización. El día 2 de cada mes se guarda un Excel y empieza de nuevo. ${atajo("Ctrl", "H")}`],
+      ["i-camara", "Tomar captura", `Copia la calculadora completa como imagen y la guarda en la carpeta Capturas con fecha, nombre de la negociación, personas y monto. ${atajo("Ctrl", "Shift", "S")}`],
+      ["i-copiar", "Copiar cálculo", "Guarda todos los datos de la cotización para pegarlos en otra calculadora."],
+      ["i-pegar", "Pegar cálculo", "Carga el cálculo copiado en esta calculadora, para armar una cotización parecida cambiando solo lo necesario."],
       ["i-reparto", "Repartir monto", `Para cotizaciones atípicas: escribes un solo total por servicio y se reparte adulto ${config.pesos_reparto.ADULTOS} · niño ${config.pesos_reparto["NIÑOS"]} · infante ${config.pesos_reparto.INFANTES}.`],
       ["i-redondear", "Redondear", "Redondea cada precio por persona al entero más cercano (50.49 → 50, 50.50 → 51)."],
       ["i-etiqueta", "PVP con descuento", "Muestra también el precio por pago único en efectivo (PVP ÷ 1.05)."],
-      ["i-intercambiar", "Conversión", `Convierte quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. No cambia el presupuesto.`],
-      ["i-copiar", "Copiar con un clic", "Toca cualquier cifra en dólares o quetzales para copiarla tal como se ve."],
-      ["i-lista", "Desglose", "Costo y PVP de cada servicio. Siempre sale en la captura, aunque esté plegado."],
-      ["i-calendario", "Fecha de pago", "Las condiciones de pago son obligatorias para guardar y tomar capturas: escribe la fecha de viaje y la de cancelación del hotel, o marca «No reembolsable». Con las fechas calcula cuándo pagar y avisa de fechas que no existen o ya pasaron."],
-      ["i-moneda", "Monto para reservar", "Total de boletos del grupo completo ÷ 0.80, listo para copiar."],
-      ["i-ajuste", "Ajuste de diseñador", "Escribe el precio por adulto que quieres ofrecer y ve la diferencia contra el actual."],
     ];
     const panelFunciones = crear(`
       <div class="contenido-funciones">
@@ -2524,9 +2690,15 @@
           <button type="button" class="boton suave" id="funciones-carpeta">Abrir carpeta</button></div>
       </div>`);
     const rejilla = $(".funciones-grid", panelFunciones);
-    funciones.forEach(([simbolo, titulo, descripcion]) => {
+    funciones.forEach(([simbolo, titulo, descripcion, imagen]) => {
       const tarjeta = crear(`<div class="funcion"><span class="ic">${icono(simbolo)}</span><b></b><p>${descripcion}</p></div>`);
       texto($("b", tarjeta), titulo);
+      if (imagen) {
+        tarjeta.classList.add("con-imagen");
+        const foto = crear(`<img class="guia" src="img/guia/${imagen}.png" alt="" loading="lazy" />`);
+        foto.alt = `Así se ve: ${titulo}`;
+        tarjeta.append(foto);
+      }
       rejilla.append(tarjeta);
     });
     $("#funciones-carpeta", panelFunciones).addEventListener("click", () => api.abrir_carpeta("raiz"));
@@ -2603,6 +2775,8 @@
     $("#redondear").addEventListener("change", () => calcular(false));
     $("#repartir").addEventListener("change", () => aplicarReparto());
     $("#con-descuento").addEventListener("change", aplicarDescuento);
+    conectarVisacuotas();
+    $("#boton-tema").addEventListener("click", alternarTema);
     $("#no-reembolsable").addEventListener("change", () => {
       $$(".fecha-campo .campo").forEach((campo) => campo.classList.remove("falta"));
       calcular(false);

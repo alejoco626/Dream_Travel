@@ -18,8 +18,18 @@ SECCIONES = (
 
 NOVEDADES = {
     "1.0.25": {
+        "nuevo": [
+            "Visacuotas: elige el banco y las cuotas; pasado el máximo se agrega el 5 % de recargo",
+            "Modo claro y modo oscuro",
+            "El monto para reservar suma boletos, seguro y entradas a eventos, y muestra qué incluye",
+            "La fecha de pago indica el tiempo que queda: verde, amarillo o rojo",
+            "La ventana de Funciones trae capturas de cada apartado",
+        ],
         "cambios": [
-            "Las capturas de pantalla salen con mucha más resolución: al acercarlas el texto sigue nítido",
+            "Rediseño con secciones más claras; el panel derecho ahora es «Presupuesto general»",
+            "Las capturas de pantalla salen con mucha más resolución",
+            "«Nombre de referencia» ahora es «Nombre de la negociación»",
+            "Más palabras para encontrar cada servicio en el buscador",
         ],
     },
     "1.0.24": {

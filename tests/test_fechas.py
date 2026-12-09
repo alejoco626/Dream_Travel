@@ -10,6 +10,7 @@ from calculadora.fechas import (  # noqa: E402
     fecha_de_pago,
     formato_fecha,
     leer_fecha,
+    plazo_de_pago,
     restar_meses,
 )
 
@@ -79,7 +80,29 @@ class PruebaRevisarFechas(unittest.TestCase):
         # el pago (15 días antes de la cancelación) ya pasó: se avisa que hay que pagar hoy
         tarde = self.revisar("10/12/2026", "30/11/2026")
         self.assertEqual(tarde["tono"], "peligro")
-        self.assertIn("hay que pagar hoy", tarde["texto"])
+        self.assertIn("hay que pagar hoy", tarde["plazo"])
+
+
+class PruebaPlazoDePago(unittest.TestCase):
+    hoy = date(2026, 9, 1)
+
+    def plazo(self, pago):
+        return plazo_de_pago(pago, self.hoy)
+
+    def test_un_mes_o_mas_es_verde(self):
+        self.assertEqual(self.plazo(date(2026, 10, 1)), ("exito", "Tienes 1 mes para pagar"))
+        self.assertEqual(self.plazo(date(2026, 11, 1)), ("exito", "Tienes 2 meses para pagar"))
+        self.assertEqual(self.plazo(date(2026, 10, 13)), ("exito", "Tienes 1 mes y 12 días para pagar"))
+
+    def test_de_15_dias_a_menos_de_un_mes_es_amarillo(self):
+        self.assertEqual(self.plazo(date(2026, 9, 16)), ("alerta", "Tienes 15 días para pagar"))
+        self.assertEqual(self.plazo(date(2026, 9, 30)), ("alerta", "Tienes 29 días para pagar"))
+
+    def test_menos_de_15_dias_o_vencido_es_rojo(self):
+        self.assertEqual(self.plazo(date(2026, 9, 15)), ("peligro", "Tienes 14 días para pagar"))
+        self.assertEqual(self.plazo(date(2026, 9, 2)), ("peligro", "Tienes 1 día para pagar"))
+        self.assertEqual(self.plazo(date(2026, 9, 1))[0], "peligro")
+        self.assertEqual(self.plazo(date(2026, 8, 20))[0], "peligro")
 
 
 if __name__ == "__main__":

@@ -95,6 +95,23 @@ class PruebaCalculo(unittest.TestCase):
         self.assertEqual(resultado["ajuste"]["diferencia"], "$ 622.90")  # sin redondeo
         self.assertEqual(api.calcular_estado(escenario())["ajuste"]["diferencia"], "—")
 
+    def test_reserva_suma_seguro_y_entradas(self):
+        resultado = api.calcular_estado(escenario(personas={"ADULTOS": "2", "NIÑOS": "0", "INFANTES": "0"}))
+        self.assertEqual(resultado["monto_reserva"], "$ 1,304.44")  # 1000/0.80 + 40/0.90 + 10/1.0
+        self.assertEqual(
+            resultado["servicios_reserva"],
+            [
+                {"nombre": "Boletos", "monto": "$ 1,250.00"},
+                {"nombre": "Seguro de viaje", "monto": "$ 44.44"},
+                {"nombre": "Entradas eventos", "monto": "$ 10.00"},
+            ],
+        )
+
+    def test_reserva_omite_lo_que_no_tiene_monto(self):
+        servicios = [servicio("BOLETOS NETOS", 800, 800, 800), servicio("SEGURO DE VIAJE", 0, 0, 0)]
+        resultado = api.calcular_estado(escenario(servicios=servicios))
+        self.assertEqual([s["nombre"] for s in resultado["servicios_reserva"]], ["Boletos"])
+
     def test_cruceros_usa_el_80_por_ciento(self):
         from calculadora.config import PROPORCION_COSTO
         self.assertEqual(PROPORCION_COSTO["CRUCEROS"], 0.80)
@@ -103,7 +120,10 @@ class PruebaCalculo(unittest.TestCase):
 
     def test_monto_para_reservar(self):
         def reserva(adultos, ninos, infantes):
-            estado = escenario(personas={"ADULTOS": adultos, "NIÑOS": ninos, "INFANTES": infantes})
+            estado = escenario(
+                personas={"ADULTOS": adultos, "NIÑOS": ninos, "INFANTES": infantes},
+                servicios=[servicio("BOLETOS NETOS", 1000, 1600, 1700)],
+            )
             return api.calcular_estado(estado)["monto_reserva"]
 
         # boletos 1000 / 1600 / 1700, divididos entre 0.80
@@ -119,7 +139,8 @@ class PruebaCalculo(unittest.TestCase):
         pago = api.calcular_estado(escenario(fecha_viaje="20/12/2026", fecha_cancelacion="01/10/2026"))["pago"]
         self.assertEqual((pago["texto"], pago["tono"]), ("Fecha de pago: 20/11/2026", "exito"))
         pago = api.calcular_estado(escenario(fecha_viaje="20/12/2026", fecha_cancelacion="01/12/2026"))["pago"]
-        self.assertEqual((pago["texto"], pago["tono"]), ("Fecha de pago: 16/11/2026", "peligro"))
+        self.assertEqual((pago["texto"], pago["tono"]), ("Fecha de pago: 16/11/2026", "exito"))
+        self.assertEqual(pago["plazo"], "Tienes 2 meses y 15 días para pagar")
         pago = api.calcular_estado(escenario(no_reembolsable=True, fecha_viaje="20/12/2026"))["pago"]
         self.assertFalse(pago["visible"])
 
@@ -327,7 +348,7 @@ class PruebaApi(unittest.TestCase):
             [
                 "abrir_carpeta", "abrir_enlace", "abrir_negociacion", "buscar_actualizacion", "calcular",
                 "convertir_moneda", "copiar_captura", "copiar_datos", "copiar_texto", "descargar_actualizacion", "estado_descarga",
-                "exportar_historial", "formatear_monto", "guardar_negociacion", "historial_resumen", "inicio",
+                "exportar_historial", "formatear_monto", "guardar_negociacion", "guardar_tema", "historial_resumen", "inicio",
                 "instalar_actualizacion", "listo", "pegar_datos", "preparar_guardado", "quitar_negociacion",
                 "registrar_error_pagina", "revisar_enlace", "revisar_pago",
             ],
@@ -452,6 +473,43 @@ class PruebaPaginaWeb(unittest.TestCase):
             llamados = set(re.findall(r"api\.([a-z_]+)\(", archivo.read()))
         self.assertTrue(llamados)
         self.assertLessEqual(llamados, {n for n in dir(api.Api) if not n.startswith("_")})
+
+
+class PruebaVisacuotas(unittest.TestCase):
+    def cuotas(self, banco, cuotas, activo=True):
+        estado = escenario(
+            personas={"ADULTOS": "1", "NIÑOS": "0", "INFANTES": "0"},
+            servicios=[servicio("BOLETOS NETOS", 800, 800, 800)],
+            visacuotas={"activo": activo, "banco": banco, "cuotas": cuotas},
+        )
+        return api.calcular_estado(estado)["visacuotas"]
+
+    def test_inactivo(self):
+        self.assertEqual(self.cuotas("BI", "6", activo=False), {"activo": False})
+
+    def test_otros_bancos_hasta_12_sin_recargo(self):
+        r = self.cuotas("OTROS", "12")
+        self.assertEqual((r["maximo"], r["con_recargo"], r["total"], r["cuota"]), (12, False, "$ 1,000.00", "$ 83.33"))
+
+    def test_otros_bancos_mas_de_12_con_recargo(self):
+        r = self.cuotas("OTROS", "13")
+        self.assertEqual((r["con_recargo"], r["recargo"], r["total"]), (True, "$ 50.00", "$ 1,050.00"))
+
+    def test_bi_hasta_18_sin_recargo(self):
+        r = self.cuotas("BI", "18")
+        self.assertEqual((r["maximo"], r["con_recargo"], r["cuota"]), (18, False, "$ 55.56"))
+
+    def test_bi_mas_de_18_con_recargo(self):
+        r = self.cuotas("BI", "24")
+        self.assertEqual((r["con_recargo"], r["total"], r["cuota"]), (True, "$ 1,050.00", "$ 43.75"))
+
+    def test_cuotas_invalidas(self):
+        for texto in ("", "0", "abc", "100"):
+            self.assertIsNone(self.cuotas("BI", texto)["cuotas"], texto)
+
+    def test_se_guarda_con_la_cotizacion(self):
+        limpio = api.limpiar_estado({"visacuotas": {"activo": True, "banco": "BI", "cuotas": "6"}})
+        self.assertEqual(limpio["visacuotas"]["banco"], "BI")
 
 
 if __name__ == "__main__":

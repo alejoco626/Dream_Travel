@@ -43,7 +43,7 @@ def revisar_fecha(texto, nombre, hoy):
 def revisar_fechas(texto_viaje, texto_cancelacion, hoy):
     """Revisa las dos fechas y calcula la fecha de pago.
 
-    Devuelve un dict con: texto, tono ("neutro", "exito", "peligro" o "error"),
+    Devuelve un dict con: texto, tono ("neutro", "exito", "alerta", "peligro" o "error"),
     campo (el campo con el error: "viaje" o "cancelacion") e incompleta (el error es
     solo que falta terminar de escribir).
     """
@@ -69,14 +69,29 @@ def revisar_fechas(texto_viaje, texto_cancelacion, hoy):
             "tono": "error",
             "campo": "cancelacion",
         }
-    pago, holgada = fecha_de_pago(viaje, cancelacion)
-    if pago < hoy:
-        return {
-            "texto": f"Fecha de pago: {formato_fecha(pago)} (ya pasó: hay que pagar hoy)",
-            "tono": "peligro",
-            "campo": None,
-        }
-    return {"texto": f"Fecha de pago: {formato_fecha(pago)}", "tono": "exito" if holgada else "peligro", "campo": None}
+    pago, _ = fecha_de_pago(viaje, cancelacion)
+    tono, plazo = plazo_de_pago(pago, hoy)
+    return {"texto": f"Fecha de pago: {formato_fecha(pago)}", "tono": tono, "plazo": plazo, "campo": None}
+
+
+def plazo_de_pago(pago, hoy):
+    """(tono, texto) según el tiempo que queda: verde con un mes o más, amarillo desde 15 días, rojo con menos."""
+    if pago <= hoy:
+        return "peligro", "Hay que pagar hoy" if pago == hoy else "La fecha de pago ya pasó: hay que pagar hoy"
+    meses = 0
+    while sumar_meses(hoy, meses + 1) <= pago:
+        meses += 1
+    dias = (pago - sumar_meses(hoy, meses)).days
+    partes = []
+    if meses:
+        partes.append(f"{meses} {'mes' if meses == 1 else 'meses'}")
+    if dias:
+        partes.append(f"{dias} {'día' if dias == 1 else 'días'}")
+    if meses:
+        tono = "exito"
+    else:
+        tono = "alerta" if dias >= DIAS_ANTES_DE_CANCELACION else "peligro"
+    return tono, f"Tienes {' y '.join(partes)} para pagar"
 
 
 def con_diagonales(texto):
@@ -92,6 +107,10 @@ def restar_meses(fecha, meses):
     anio, mes = divmod(total, 12)
     mes += 1
     return date(anio, mes, min(fecha.day, calendar.monthrange(anio, mes)[1]))
+
+
+def sumar_meses(fecha, meses):
+    return restar_meses(fecha, -meses)
 
 
 def fecha_de_pago(fecha_viaje, fecha_cancelacion):

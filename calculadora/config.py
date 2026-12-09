@@ -103,7 +103,8 @@ ETIQUETA_MISCELANEO_GENERAL = "Otro misceláneo"
 # (sinónimos, nombres internos, cómo lo llama el equipo). Se escriben sin importar tildes.
 DESCRIPCION_SERVICIO = {
     "BOLETOS NETOS": "Boletos de viaje al costo neto. Escribes el total de cada grupo y la calculadora "
-    "resta para sacar lo que paga cada niño e infante. Con el total de boletos se calcula el monto para reservar.",
+    "resta para sacar lo que paga cada niño e infante. Los boletos son la base del monto para reservar. "
+    "Con el botón «Boleto extra» se agregan más, con el mismo porcentaje.",
     "DISEÑADOR": "Costo del diseñador del viaje, por persona. Se puede escribir directo o abrir el desglose "
     "(Hotel, Tours y Traslados): el Diseñador suma lo que elijas. En Tours se agregan también las compras "
     "que no salen en el diseñador, como las entradas. También es la base del Ajuste de diseñador.",
@@ -111,8 +112,10 @@ DESCRIPCION_SERVICIO = {
     "CRUCEROS": "Cruceros. Se captura como los demás servicios: el total de cada grupo.",
     "OPERADOR DIRECTO / JACKELINE": "Servicios que se contratan directamente con el operador. "
     "Se captura como los demás servicios: el total de cada grupo.",
-    "ENTRADAS EVENTOS": "Entradas a eventos y espectáculos. Se captura como los demás servicios: el total de cada grupo.",
-    "SEGURO DE VIAJE": "Seguro de viaje o asistencia al viajero. Se captura como los demás servicios: el total de cada grupo.",
+    "ENTRADAS EVENTOS": "Entradas a eventos y espectáculos. Se captura como los demás servicios: el total de cada grupo. "
+    "Se pagan al reservar: su valor se suma al monto para reservar.",
+    "SEGURO DE VIAJE": "Seguro de viaje o asistencia al viajero. Se captura como los demás servicios: el total de cada grupo. "
+    "Se paga al reservar: su valor se suma al monto para reservar.",
     "TRASLADOS / SUPERVISOR": "Traslados (aeropuerto, hotel, ciudad) y servicio de supervisor. "
     "Se captura como los demás servicios: el total de cada grupo.",
     "VISADOS O PERMISOS": "Visas, permisos y trámites de viaje. Se captura como los demás servicios: el total de cada grupo.",
@@ -123,18 +126,43 @@ DESCRIPCION_SERVICIO = {
     "No lleva porcentaje agregado: el precio es igual al costo.",
 }
 REFERENCIAS_SERVICIO = {
-    "BOLETOS NETOS": ("boleto", "vuelo", "aereo", "avion", "pasaje", "tiquete", "ticket", "aerolinea"),
-    "DISEÑADOR": ("diseno", "disenador", "itinerario", "armado"),
-    "CIRCUITOS": ("circuito", "tour", "recorrido", "paquete", "excursion"),
-    "CRUCEROS": ("crucero", "barco", "naviera", "cruise", "navegacion"),
-    "OPERADOR DIRECTO / JACKELINE": ("operador", "directo", "jackeline", "mayorista", "proveedor"),
-    "ENTRADAS EVENTOS": ("entrada", "evento", "concierto", "show", "espectaculo", "ticket"),
-    "SEGURO DE VIAJE": ("seguro", "asistencia", "poliza", "cobertura"),
-    "TRASLADOS / SUPERVISOR": ("traslado", "transfer", "transporte", "aeropuerto", "supervisor"),
-    "VISADOS O PERMISOS": ("visa", "visado", "permiso", "tramite", "pasaporte"),
-    "MISCELANEOS": ("miscelaneo", "extra", "adicional", "otros"),
-    "GIFT": ("regalo", "obsequio", "detalle", "cortesia", "presente", "souvenir"),
-    "EXTRA IMP": ("impuesto", "imp", "tasa", "tasas", "cargo", "cargos", "extra", "adicional"),
+    "BOLETOS NETOS": (
+        "boleto", "boletos", "vuelo", "aereo", "avion", "pasaje", "tiquete", "ticket", "aerolinea",
+        "tarifa", "ida y vuelta", "ruta", "aeropuerto", "neto", "extra",
+    ),
+    "DISEÑADOR": (
+        "diseno", "disenador", "itinerario", "armado", "hotel", "alojamiento", "hospedaje", "tours",
+        "actividades", "traslados", "extra",
+    ),
+    "CIRCUITOS": (
+        "circuito", "tour", "recorrido", "paquete", "excursion", "gira", "ruta", "europa", "asia", "grupal",
+    ),
+    "CRUCEROS": (
+        "crucero", "barco", "naviera", "cruise", "navegacion", "caribe", "cabina", "royal", "msc", "carnival",
+    ),
+    "OPERADOR DIRECTO / JACKELINE": (
+        "operador", "directo", "jackeline", "mayorista", "proveedor", "agencia", "tour operador",
+    ),
+    "ENTRADAS EVENTOS": (
+        "entrada", "entradas", "evento", "concierto", "show", "espectaculo", "ticket", "boleto evento",
+        "teatro", "parque", "partido", "festival", "pago inmediato",
+    ),
+    "SEGURO DE VIAJE": (
+        "seguro", "asistencia", "poliza", "cobertura", "medico", "salud", "emergencia", "assist card",
+        "pago inmediato",
+    ),
+    "TRASLADOS / SUPERVISOR": (
+        "traslado", "transfer", "transporte", "aeropuerto", "supervisor", "bus", "taxi", "shuttle", "recogida",
+    ),
+    "VISADOS O PERMISOS": (
+        "visa", "visado", "permiso", "tramite", "pasaporte", "consulado", "embajada", "esta", "documentos",
+    ),
+    "MISCELANEOS": ("miscelaneo", "extra", "adicional", "otros", "varios", "asiento", "equipaje", "decoracion"),
+    "GIFT": ("regalo", "gift", "obsequio", "detalle", "cortesia", "presente", "souvenir", "sorpresa", "amenidad"),
+    "EXTRA IMP": (
+        "impuesto", "impuestos", "imp", "tasa", "tasas", "cargo", "cargos", "extra", "adicional", "iva",
+        "salida", "ambiental",
+    ),
 }
 REFERENCIAS_MISCELANEO = {
     "Misceláneos": ("general", "otro", "varios", "extra"),
@@ -171,3 +199,14 @@ CLAVE_ADULTOS_NINOS = "adultos_ninos"
 CLAVE_ADULTOS_NINOS_INFANTES = "adultos_ninos_infantes"
 CLAVES_MONTO = (CLAVE_ADULTOS, CLAVE_ADULTOS_NINOS, CLAVE_ADULTOS_NINOS_INFANTES)
 TIPO_DE_CLAVE = {CLAVE_ADULTOS_NINOS: NINOS, CLAVE_ADULTOS_NINOS_INFANTES: INFANTES}
+
+
+# Visacuotas: máximo de cuotas sin recargo según el banco; pasado ese máximo se suma el recargo.
+BANCO_INDUSTRIAL = "BI"
+OTROS_BANCOS = "OTROS"
+VISACUOTAS_MAXIMO = {BANCO_INDUSTRIAL: 18, OTROS_BANCOS: 12}
+VISACUOTAS_TOPE = 99
+RECARGO_VISACUOTAS = 0.05
+
+# Servicios que se pagan al reservar (además de los boletos): su PVP se suma al monto para reservar.
+SERVICIOS_PAGO_INMEDIATO = ("SEGURO DE VIAJE", "ENTRADAS EVENTOS")
