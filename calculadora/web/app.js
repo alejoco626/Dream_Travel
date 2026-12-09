@@ -2675,20 +2675,32 @@
       ["i-redondear", "Redondear", "Redondea cada precio por persona al entero más cercano (50.49 → 50, 50.50 → 51)."],
       ["i-etiqueta", "PVP con descuento", "Muestra también el precio por pago único en efectivo (PVP ÷ 1.05)."],
     ];
+    const atajos = [
+      [["Ctrl", "Enter"], "Calcular"], [["Ctrl", "G"], "Guardar negociación"],
+      [["Ctrl", "Shift", "S"], "Tomar captura"], [["Ctrl", "H"], "Abrir historial"],
+      [["Ctrl", "L"], "Limpiar todo"], [["Enter"], "Pasar al siguiente campo"],
+      [["F1"], "Abrir esta ventana"], [["Esc"], "Cerrar ventanas"],
+    ];
     const panelFunciones = crear(`
       <div class="contenido-funciones">
-        <div class="funciones-grid"></div>
-        <h3 class="seccion-f">Atajos de teclado</h3>
-        <div class="tabla-atajos">
-          <span>${atajo("Ctrl", "Enter")}</span><span>Calcular</span><span>${atajo("Ctrl", "G")}</span><span>Guardar negociación</span>
-          <span>${atajo("Ctrl", "Shift", "S")}</span><span>Tomar captura</span><span>${atajo("Ctrl", "H")}</span><span>Abrir historial</span>
-          <span>${atajo("Ctrl", "L")}</span><span>Limpiar todo</span><span>${atajo("Enter")}</span><span>Pasar al siguiente campo</span>
-          <span>${atajo("F1")}</span><span>Abrir esta ventana</span><span>${atajo("Esc")}</span><span>Cerrar ventanas</span>
+        <div class="dic-barra">
+          <label class="buscador">${icono("i-buscar")}<input type="text" autocomplete="off" spellcheck="false" /></label>
+          <span class="dic-contador"></span>
         </div>
+        <div class="funciones-grid"></div>
+        <div class="sin-resultados" hidden><b></b><span>Prueba con otra palabra o con menos letras.</span></div>
+        <h3 class="seccion-f">Atajos de teclado</h3>
+        <div class="tabla-atajos"></div>
         <h3 class="seccion-f">Carpeta de la calculadora</h3>
         <div class="carpeta-f">${icono("i-carpeta")}<b>Documentos › Calculadora D&amp;T</b><span>Historial, Capturas (por mes) y Respaldos Excel</span>
           <button type="button" class="boton suave" id="funciones-carpeta">Abrir carpeta</button></div>
       </div>`);
+    const tablaAtajos = $(".tabla-atajos", panelFunciones);
+    const filasAtajos = atajos.map(([teclas, accion]) => {
+      const par = [crear(`<span>${atajo(...teclas)}</span>`), texto(crear("<span></span>"), accion)];
+      tablaAtajos.append(...par);
+      return par;
+    });
     const rejilla = $(".funciones-grid", panelFunciones);
     funciones.forEach(([simbolo, titulo, descripcion, imagen]) => {
       const tarjeta = crear(`<div class="funcion"><span class="ic">${icono(simbolo)}</span><b></b><p>${descripcion}</p></div>`);
@@ -2701,6 +2713,40 @@
       }
       rejilla.append(tarjeta);
     });
+    // Buscador: oculta lo que no coincide (por título, por palabras de la descripción o por las teclas)
+    const tarjetas = Array.from(rejilla.children);
+    const quitarEtiquetas = (html) => html.replace(/<[^>]+>/g, " ").split(/\s+/).filter((palabra) => palabra.length > 2);
+    const elementos = [
+      ...funciones.map(([, titulo, descripcion], i) => ({ id: `f${i}`, nombre: titulo, referencias: quitarEtiquetas(descripcion) })),
+      ...atajos.map(([teclas, accion], i) => ({ id: `a${i}`, nombre: accion, referencias: teclas })),
+    ];
+    const contadorFunciones = $(".dic-contador", panelFunciones);
+    const entradaFunciones = $(".buscador input", panelFunciones);
+    entradaFunciones.placeholder = "Buscar una función o un atajo (por ejemplo: captura, cuotas, Ctrl)";
+    entradaFunciones.setAttribute("aria-label", "Buscar en funciones y atajos");
+    let esperaFunciones = null;
+    function filtrarFunciones(consulta) {
+      const buscando = Boolean(consulta.trim());
+      const resultado = buscando ? Busqueda.buscar(consulta, elementos) : null;
+      const visibles = new Set(
+        resultado ? [...resultado.coincidencias, ...resultado.relacionados, ...resultado.similares].map((e) => e.id) : elementos.map((e) => e.id)
+      );
+      tarjetas.forEach((tarjeta, i) => (tarjeta.hidden = !visibles.has(`f${i}`)));
+      filasAtajos.forEach((par, i) => par.forEach((celda) => (celda.hidden = !visibles.has(`a${i}`))));
+      const hayAtajos = atajos.some((_, i) => visibles.has(`a${i}`));
+      $$(".seccion-f", panelFunciones)[0].hidden = !hayAtajos;
+      tablaAtajos.hidden = !hayAtajos;
+      const total = visibles.size;
+      const vacio = $(".sin-resultados", panelFunciones);
+      vacio.hidden = total > 0;
+      if (!total) texto($("b", vacio), `No encontré «${consulta.trim()}»`);
+      texto(contadorFunciones, buscando ? `${total} ${total === 1 ? "resultado" : "resultados"}` : "");
+    }
+    entradaFunciones.addEventListener("input", () => {
+      clearTimeout(esperaFunciones);
+      esperaFunciones = setTimeout(() => filtrarFunciones(entradaFunciones.value), RETARDO_BUSQUEDA_MS);
+    });
+    panelFunciones.enfocarBusqueda = () => entradaFunciones.focus();
     $("#funciones-carpeta", panelFunciones).addEventListener("click", () => api.abrir_carpeta("raiz"));
     const panelServicios = construirDiccionario();
     const ventana = crear(`

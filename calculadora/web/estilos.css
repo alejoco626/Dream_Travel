@@ -2580,7 +2580,7 @@ mark {
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 2px 0 4px;
+  padding: 2px 0 10px;
   background: var(--fondo);
 }
 .dic-barra .buscador {
@@ -3328,4 +3328,13 @@ mark {
 }
 :root[data-tema="oscuro"] .funcion img.guia {
   filter: brightness(0.88);
+}
+.funcion[hidden],
+.tabla-atajos [hidden],
+.seccion-f[hidden],
+.tabla-atajos[hidden] {
+  display: none;
+}
+.sin-resultados[hidden] {
+  display: none;
 }
