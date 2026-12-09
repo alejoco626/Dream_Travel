@@ -75,7 +75,7 @@ from .config import (
 )
 
 SERVICIO_MISCELANEOS_GENERAL = "Misceláneos"  # valor guardado de "Otro misceláneo"
-TITULO_PRESUPUESTO = "PRESUPUESTO PARA ADULTOS Y NIÑOS F1"
+TITULO_PRESUPUESTO = "PRESUPUESTO GENERAL"
 SERVICIO_BOLETOS = "BOLETOS NETOS"
 MAXIMO_PERSONAS = 99
 TAMANO_MAXIMO_CAPTURA = 40 * 1024 * 1024  # base64 de la captura; más que esto se rechaza

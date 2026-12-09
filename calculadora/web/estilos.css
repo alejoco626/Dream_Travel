@@ -79,6 +79,7 @@
   --tooltip-fondo: #1f2937;
   --velo: rgba(15, 23, 42, 0.36);
   --texto-tenue: #9aa3ae;
+  --sobre-celeste: #ffffff;
   --resalte-fuerte: #d3eafa;
   --grupo-fondo: rgba(227, 242, 252, 0.6);
   --superficie-desglose: rgba(255, 255, 255, 0.8);
@@ -144,6 +145,7 @@
   --tooltip-fondo: #11151a;
   --velo: rgba(10, 12, 15, 0.6);
   --texto-tenue: #7d858f;
+  --sobre-celeste: #0f2433;
   --resalte-fuerte: #3c5066;
   --grupo-fondo: rgba(106, 184, 232, 0.1);
   --superficie-desglose: rgba(255, 255, 255, 0.04);
@@ -2883,7 +2885,7 @@ mark {
   padding: 0 5px;
   border-radius: 9px;
   background: var(--celeste);
-  color: #fff;
+  color: var(--sobre-celeste);
   font-size: 11px;
   font-weight: 700;
   line-height: 1;
@@ -2935,7 +2937,7 @@ mark {
 .marca-extra.es-principal {
   background: var(--celeste);
   border-color: var(--celeste);
-  color: #fff;
+  color: var(--sobre-celeste);
 }
 .marca-extra[hidden] {
   display: none;
