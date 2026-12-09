@@ -238,15 +238,24 @@ svg.icono {
   display: block;
 }
 .banda h1 {
-  position: absolute;
-  left: 50%;
-  top: 50%;
-  transform: translate(-50%, -50%);
-  margin: 0;
-  font-size: 19px;
-  font-weight: 700;
-  letter-spacing: 0.02em;
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 0 18px;
+  padding-left: 18px;
+  border-left: 1px solid rgba(255, 255, 255, 0.28);
+  font-size: 22px;
+  font-weight: 800;
+  line-height: 1.1;
+  letter-spacing: 0.04em;
   white-space: nowrap;
+}
+.banda .subtitulo-banda {
+  margin-top: 4px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--marca-suave-texto);
 }
 .reloj {
   margin-left: auto;
@@ -1124,8 +1133,7 @@ div.copiable {
   min-width: 324px;
   display: flex;
   flex-direction: column;
-  overflow-y: auto;
-  overflow-x: hidden;
+  overflow: hidden;
   padding: 16px 20px 0;
   --ancho-descuento: 0px;
   --ancho-descuento-total: 0px;
@@ -1276,12 +1284,23 @@ div.copiable {
   font-weight: 600;
 }
 
+.panel > .contenido {
+  flex: 1;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  margin-right: -20px;
+  padding-right: 20px;
+  scrollbar-gutter: stable;
+}
 .botones-panel {
-  margin-top: auto;
-  position: sticky;
-  bottom: 0;
+  flex: none;
+  margin: 0 -20px;
+  padding: 12px 20px 14px;
+  border-top: 1px solid var(--divisor);
   background: var(--fondo);
-  padding: 12px 0 14px;
+  border-radius: 0 0 var(--radio-tarjeta) var(--radio-tarjeta);
+  box-shadow: 0 -8px 10px -8px rgba(16, 24, 40, 0.18);
   display: grid;
   grid-template-columns: 1fr 1fr 1fr;
   gap: 8px;
@@ -1557,8 +1576,11 @@ div.copiable {
   font-feature-settings: normal !important;
   box-shadow: none !important;
 }
-.app.capturando .botones-panel {
-  position: static;
+.app.capturando .panel > .contenido {
+  overflow: visible;
+}
+.app.capturando .columna-derecha {
+  min-height: 0;
 }
 .campo-captura {
   display: inline-flex;
@@ -3413,4 +3435,46 @@ mark {
   .cargando-boton::after {
     animation-duration: 1800ms !important;
   }
+}
+
+/* ---------------------------------------------------------------- columna derecha */
+.columna-derecha {
+  flex: none;
+  min-width: 324px;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.columna-derecha > .panel {
+  flex: 1;
+  min-height: 0;
+}
+.tarjeta-herramientas {
+  flex: none;
+  padding: 0;
+}
+.tarjeta-herramientas > .cabeza-seccion {
+  margin: 0;
+  padding: 11px 20px;
+}
+.tarjeta-herramientas > .esqueleto,
+.tarjeta-herramientas > .contenido {
+  padding: 12px 20px 14px;
+}
+.tarjeta-herramientas .herramientas {
+  margin: 0;
+  padding: 0;
+  border-top: 0;
+  gap: 8px;
+}
+.tarjeta-herramientas .herramienta {
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: var(--superficie);
+}
+.tarjeta-herramientas .herramienta.ajuste {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
 }
