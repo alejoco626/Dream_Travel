@@ -1046,8 +1046,42 @@ div.copiable {
 .cabeza-desglose {
   margin-bottom: 0;
 }
-.cabeza-desglose .boton-desglose {
-  margin-left: auto;
+.cabeza-desglose {
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.cabeza-desglose .nota-interna {
+  margin-right: auto;
+}
+.nota-interna {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 12px;
+  border: 1px solid var(--aviso-borde);
+  background: var(--aviso-fondo);
+  color: var(--aviso-texto);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.nota-interna svg {
+  width: 14px;
+  height: 14px;
+  color: var(--aviso-icono);
+}
+/* «Con descuento» solo se ve cuando el descuento del 5% está activo. */
+.tabla-desglose .col-descuento {
+  display: none;
+}
+.tabla-desglose.con-descuento .col-descuento {
+  display: table-cell;
+  animation: aparecer var(--normal) ease;
+}
+.tabla-desglose td.col-descuento {
+  color: var(--texto-secundario);
 }
 #bloque-desglose:not(.cerrado) {
   margin-top: 8px;
@@ -1563,6 +1597,7 @@ div.copiable {
   min-height: 0;
 }
 .app.capturando .acciones-pie,
+.app.capturando #boton-mensaje,
 .app.capturando .agregar-extra,
 .app.capturando .enlace-descripcion,
 .app.capturando #boton-tema,
@@ -3477,4 +3512,22 @@ mark {
   flex-direction: column;
   align-items: stretch;
   gap: 8px;
+}
+
+/* ---------------------------------------------------------------- mensaje de presupuesto */
+.dialogo.dialogo-mensaje {
+  width: min(520px, 92vw);
+}
+.texto-mensaje {
+  width: 100%;
+  height: auto;
+  padding: 10px 12px;
+  font-family: ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+  font-size: 13px;
+  line-height: 1.55;
+  resize: vertical;
+  white-space: pre;
+}
+.mensaje-reservas .nota {
+  margin: 8px 0 0;
 }

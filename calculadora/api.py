@@ -43,6 +43,7 @@ from .config import (
     CLAVE_ADULTOS_NINOS_INFANTES,
     CLAVES_MONTO,
     DESCRIPCION_SERVICIO,
+    DIVISOR_DESCUENTO_EFECTIVO,
     EDADES_TIPO,
     ETIQUETA_MISCELANEO_GENERAL,
     INFANTES,
@@ -66,7 +67,11 @@ from .config import (
     REFERENCIAS_SERVICIO,
     REPARTIR_POR_DEFECTO,
     SERVICIO_MISCELANEOS,
+    SECCIONES_DISENADOR,
+    SERVICIO_CRUCEROS,
+    SERVICIOS_CON_EXTRAS,
     SERVICIOS_FIJOS,
+    ETIQUETAS_MENSAJE,
     SERVICIOS_OPCIONALES,
     SUBTIPOS_MISCELANEOS,
     TIPO_CAMBIO_GTQ,
@@ -83,6 +88,7 @@ TAMANO_MAXIMO_CAPTURA = 40 * 1024 * 1024  # base64 de la captura; más que esto 
 ENCABEZADOS_DESGLOSE = (
     "Concepto",
     "Costo neto total",
+    "Con descuento",
     "Costo neto por persona",
     "PVP total",
     "PVP por persona",
@@ -163,8 +169,8 @@ MAXIMO_DESCRIPCION = 60
 
 
 def es_extra(servicio):
-    """Un Boletos o un Diseñador agregado además del principal (mismo porcentaje, otra fila)."""
-    return bool(servicio.get("extra")) and servicio.get("base") in SERVICIOS_FIJOS
+    """Un Boletos, Diseñador o Crucero agregado además del principal (mismo porcentaje, otra fila)."""
+    return bool(servicio.get("extra")) and servicio.get("base") in SERVICIOS_CON_EXTRAS
 
 
 def descripcion_extra(servicio):
@@ -188,8 +194,32 @@ def numerar_extras(servicios):
     return numeros
 
 
-def nombre_servicio(servicio, numero=None):
+NOMBRE_SECCION = {id_: nombre for id_, _pantalla, _corto, nombre, _mensaje in SECCIONES_DISENADOR}
+ETIQUETA_SECCION = {id_: mensaje for id_, _pantalla, _corto, _nombre, mensaje in SECCIONES_DISENADOR}
+
+
+def hay_cruceros_extra(servicios):
+    return any(es_extra(servicio) and servicio.get("base") == SERVICIO_CRUCEROS for servicio in servicios)
+
+
+def nombre_servicio(servicio, numero=None, varios_cruceros=False):
+    """Nombre que se ve en el presupuesto. Un Diseñador con desglose se parte en lo que se cotizó
+    (Hotel, Tours…): cada parte lleva ``seccion``."""
     base = servicio["base"]
+    seccion = servicio.get("seccion")
+    if seccion in NOMBRE_SECCION:
+        if es_extra(servicio):
+            descripcion = descripcion_extra(servicio)
+            resto = f"Diseñador extra {numero}" + (f" · {descripcion}" if descripcion else "")
+            return f"{NOMBRE_SECCION[seccion]} · {resto}"
+        return NOMBRE_SECCION[seccion]
+    if base == SERVICIO_CRUCEROS:
+        if es_extra(servicio):
+            nombre = f"Crucero {(numero or 1) + 1}"
+        else:
+            nombre = "Crucero 1" if varios_cruceros else NOMBRES_SERVICIO[base]
+        descripcion = descripcion_extra(servicio)
+        return f"{nombre} · {descripcion}" if descripcion else nombre
     if es_extra(servicio):
         nombre = f"{NOMBRES_SERVICIO[base]} extra"
         if numero:
@@ -203,14 +233,15 @@ def nombre_servicio(servicio, numero=None):
     return NOMBRES_SERVICIO[base]
 
 
-def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False, numero=None):
+def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False, numero=None, varios_cruceros=False):
     """Convierte la fila que manda la página en un ServicioCapturado. Lanza MontoInvalido."""
     base = servicio.get("base")
     if base not in PROPORCION_COSTO:
         raise ValueError(f"servicio desconocido: {base!r}")
+    nombre = nombre_servicio(servicio, numero, varios_cruceros)
     incluidos = frozenset(t for t in TIPOS_PERSONA if incluye_tipo(servicio, t, activos))
     if repartir:
-        return capturar_total(indice, servicio, incluidos, cantidades or {}, numero)
+        return capturar_total(indice, servicio, incluidos, cantidades or {}, nombre)
     usados = {
         CLAVE_ADULTOS: True,
         CLAVE_ADULTOS_NINOS: NINOS in incluidos,
@@ -225,9 +256,9 @@ def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False
         try:
             montos[clave] = leer_monto(str(textos.get(clave, "")))
         except ValueError:
-            raise MontoInvalido(indice, clave, nombre_servicio(servicio, numero)) from None
+            raise MontoInvalido(indice, clave, nombre) from None
     return ServicioCapturado(
-        nombre_servicio(servicio, numero),
+        nombre,
         PROPORCION_COSTO[base],
         MODO_CAPTURA.get(base, MODO_TOTAL),
         montos,
@@ -236,18 +267,18 @@ def capturar_servicio(indice, servicio, activos, cantidades=None, repartir=False
     )
 
 
-def capturar_total(indice, servicio, incluidos, cantidades, numero=None):
+def capturar_total(indice, servicio, incluidos, cantidades, nombre):
     """Repartir monto: un solo total por servicio. El Diseñador se escribe por persona y
     se multiplica por todas las personas incluidas (niños e infantes también)."""
     base = servicio["base"]
     try:
         monto = leer_monto(str((servicio.get("montos") or {}).get(CLAVE_TOTAL, "")))
     except ValueError:
-        raise MontoInvalido(indice, CLAVE_TOTAL, nombre_servicio(servicio, numero)) from None
+        raise MontoInvalido(indice, CLAVE_TOTAL, nombre) from None
     if MODO_CAPTURA.get(base) == MODO_PERSONA:
         monto *= sum(cantidades.get(tipo, 0) for tipo in incluidos)
     return ServicioCapturado(
-        nombre_servicio(servicio, numero),
+        nombre,
         PROPORCION_COSTO[base],
         MODO_REPARTO,
         {CLAVE_TOTAL: monto},
@@ -358,6 +389,65 @@ def pago_pendiente(estado):
     return None
 
 
+def partes_de_servicio(servicio):
+    """Lo que se captura de una fila. Un Diseñador con desglose se parte en lo que se cotizó (Hotel,
+    Tours…) para que el presupuesto muestre el precio de cada cosa; sin desglose, es una sola parte."""
+    if servicio.get("base") != "DISEÑADOR":
+        return [servicio]
+    secciones = (servicio.get("desglose") or {}).get("secciones")
+    if not isinstance(secciones, dict):
+        return [servicio]
+    partes = []
+    for id_, _pantalla, _corto, _nombre, _mensaje in SECCIONES_DISENADOR:
+        seccion = secciones.get(id_)
+        if isinstance(seccion, dict) and seccion.get("activa") and isinstance(seccion.get("montos"), dict):
+            partes.append({**servicio, "seccion": id_, "montos": seccion["montos"]})
+    return partes or [servicio]
+
+
+def etiqueta_mensaje(servicio, numero=None, varios_cruceros=False):
+    """Cómo se llama el servicio en el mensaje para Reservas (en mayúsculas y corto)."""
+    base = servicio["base"]
+    extra = es_extra(servicio)
+    if servicio.get("seccion") in ETIQUETA_SECCION:
+        titulo = ETIQUETA_SECCION[servicio["seccion"]]
+    elif base == SERVICIO_CRUCEROS:
+        titulo = f"CRUCERO {(numero or 1) + 1}" if extra else ("CRUCERO 1" if varios_cruceros else "CRUCERO")
+    elif base == SERVICIO_MISCELANEOS:
+        titulo = nombre_servicio(servicio).upper()
+    else:
+        titulo = ETIQUETAS_MENSAJE.get(base, NOMBRES_SERVICIO[base].upper())
+    if extra and base != SERVICIO_CRUCEROS:
+        titulo += f" EXTRA {numero}"
+    descripcion = descripcion_extra(servicio).upper()
+    if descripcion and (extra or base == SERVICIO_CRUCEROS):
+        titulo += f" · {descripcion}"
+    return titulo
+
+
+def texto_mensaje(lineas):
+    """Mensaje para Reservas: un renglón por servicio, el IMP al final y el TOTAL de todo.
+    ``lineas`` es una lista de (etiqueta, costo neto total)."""
+    cifras = [(etiqueta, round(costo, 2)) for etiqueta, costo in lineas if round(costo, 2)]
+    if not cifras:
+        return ""
+    cifras.sort(key=lambda linea: linea[0] == ETIQUETAS_MENSAJE["EXTRA IMP"])  # el IMP baja al final
+    total = round(sum(costo for _etiqueta, costo in cifras), 2)
+    cifras.append(("TOTAL", total))
+    ancho_nombre = max(len(etiqueta) for etiqueta, _costo in cifras) + 2
+    textos = [dinero(costo) for _etiqueta, costo in cifras]
+    ancho_cifra = max(len(texto) for texto in textos)
+    return "\n".join(
+        f"{etiqueta.ljust(ancho_nombre)}{texto.rjust(ancho_cifra)}" for (etiqueta, _costo), texto in zip(cifras, textos)
+    )
+
+
+def valores_con_descuento(valores):
+    """Las cuatro cifras de un renglón con el costo neto con descuento (entre 1.05) junto al costo neto total."""
+    costo, *resto = valores
+    return [dinero(costo), dinero(costo / DIVISOR_DESCUENTO_EFECTIVO), *(dinero(v) for v in resto)]
+
+
 def filas_desglose(presupuesto):
     grupos = []
     for nombre, renglones in presupuesto.servicios:
@@ -370,7 +460,7 @@ def filas_desglose(presupuesto):
                 "renglones": [
                     {
                         "concepto": f"{NOMBRES_TIPO[r.tipo]} ({r.cantidad})",
-                        "valores": [dinero(v) for v in r.valores],
+                        "valores": valores_con_descuento(r.valores),
                     }
                     for r in con_monto
                 ],
@@ -379,7 +469,7 @@ def filas_desglose(presupuesto):
     return {
         "encabezados": list(ENCABEZADOS_DESGLOSE),
         "grupos": grupos,
-        "totales": [dinero(v) for v in presupuesto.totales_columnas] if grupos else [],
+        "totales": valores_con_descuento(presupuesto.totales_columnas) if grupos else [],
     }
 
 
@@ -418,20 +508,34 @@ def calcular_estado(estado):
         return resultado
 
     capturados = []
+    origen = []  # fila de la pantalla de la que sale cada servicio capturado
+    lineas_mensaje = []
     numeros = numerar_extras(servicios)
+    varios_cruceros = hay_cruceros_extra(servicios)
     for indice, servicio in enumerate(servicios):
-        try:
-            capturados.append(capturar_servicio(indice, servicio, activos, cantidades, repartir, numeros[indice]))
-        except MontoInvalido as error:
-            resultado.update(
-                ok=False,
-                mensaje=f"El valor ingresado en {error.nombre} no es válido.",
-                campo={"tipo": "monto", "fila": error.indice, "clave": error.clave},
-            )
-            return resultado
+        for parte in partes_de_servicio(servicio):
+            try:
+                capturados.append(
+                    capturar_servicio(indice, parte, activos, cantidades, repartir, numeros[indice], varios_cruceros)
+                )
+            except MontoInvalido as error:
+                resultado.update(
+                    ok=False,
+                    mensaje=f"El valor ingresado en {error.nombre} no es válido.",
+                    campo={"tipo": "monto", "fila": error.indice, "clave": error.clave},
+                )
+                return resultado
+            origen.append(indice)
+            lineas_mensaje.append(etiqueta_mensaje(parte, numeros[indice], varios_cruceros))
 
     presupuesto = calcular_presupuesto(capturados, cantidades)
-    resultado["avisos"] = avisos_de_cotizacion(capturados, cantidades)
+    resultado["mensaje"] = texto_mensaje(
+        [
+            (etiqueta, sum(renglon.costo_total for renglon in renglones))
+            for etiqueta, (_nombre, renglones) in zip(lineas_mensaje, presupuesto.servicios)
+        ]
+    )
+    resultado["avisos"] = avisos_de_cotizacion(capturados, cantidades, origen)
     precios = precios_por_persona(presupuesto, cantidades, redondear, cuadrar=bool(estado.get("repartir")))
 
     resultado["por_persona"] = {
@@ -455,7 +559,7 @@ def calcular_estado(estado):
     resultado["visacuotas"] = calcular_visacuotas(estado, precios.total_pvp)
     resultado["ajuste"] = calcular_ajuste(precios.pvp[ADULTOS], estado.get("ajuste_nuevo"), cantidades, redondear)
     resultado["desglose"] = filas_desglose(presupuesto)
-    resultado["reparto"] = reparto_por_servicio(presupuesto)
+    resultado["reparto"] = reparto_por_servicio(presupuesto, origen)
     return resultado
 
 
@@ -467,17 +571,18 @@ NOMBRES_AVISO = {
 COLUMNA_DE_TIPO = {NINOS: CLAVE_ADULTOS_NINOS, INFANTES: CLAVE_ADULTOS_NINOS_INFANTES}
 
 
-def avisos_de_cotizacion(capturados, cantidades):
+def avisos_de_cotizacion(capturados, cantidades, origen=None):
     """Cotizaciones atípicas al restar (sin "Repartir monto"): una cotización con más
     personas que sale más barata que la anterior, o un menor que paga más que un mayor."""
     avisos = []
     for indice, servicio in enumerate(capturados):
+        fila = origen[indice] if origen else indice
         if not servicio.elegido:
             clave = next((clave for clave, monto in servicio.montos.items() if monto > 0), None)
             if clave:
                 avisos.append(
                     {
-                        "fila": indice,
+                        "fila": fila,
                         "clave": None,
                         "campo": "subtipo",  # se marca la lista de Misceláneos, no el monto
                         "mensaje": "Ya escribiste un monto, pero el misceláneo aún no ha sido escogido: "
@@ -515,7 +620,7 @@ def avisos_de_cotizacion(capturados, cantidades):
         if mensaje:
             avisos.append(
                 {
-                    "fila": indice,
+                    "fila": fila,
                     "clave": COLUMNA_DE_TIPO.get(tipo_marcado, CLAVE_ADULTOS),
                     "mensaje": f"{mensaje} Revisa las cotizaciones o enciende Repartir monto.",
                 }
@@ -523,12 +628,17 @@ def avisos_de_cotizacion(capturados, cantidades):
     return avisos
 
 
-def reparto_por_servicio(presupuesto):
-    """Costo neto por persona de cada tipo, por servicio (lo que muestran las etiquetas)."""
-    return [
-        {renglon.tipo: dinero(renglon.costo_persona) for renglon in renglones if renglon.cantidad}
-        for _nombre, renglones in presupuesto.servicios
-    ]
+def reparto_por_servicio(presupuesto, origen=None):
+    """Costo neto por persona de cada tipo, por fila de la pantalla (lo que muestran las etiquetas).
+    ``origen`` dice de qué fila sale cada servicio cuando un Diseñador se parte en varios."""
+    origen = origen if origen is not None else range(len(presupuesto.servicios))
+    sumas = {}
+    for fila, (_nombre, renglones) in zip(origen, presupuesto.servicios):
+        por_tipo = sumas.setdefault(fila, {})
+        for renglon in renglones:
+            if renglon.cantidad:
+                por_tipo[renglon.tipo] = por_tipo.get(renglon.tipo, 0.0) + renglon.costo_persona
+    return [{tipo: dinero(valor) for tipo, valor in sumas.get(fila, {}).items()} for fila in range(max(origen, default=-1) + 1)]
 
 
 def calcular_ajuste(precio_actual, texto_nuevo, cantidades, redondear):
@@ -713,7 +823,11 @@ def configuracion_inicial():
             for base in SERVICIOS_FIJOS + SERVICIOS_OPCIONALES
         },
         "fijos": list(SERVICIOS_FIJOS),
-        "extras": list(SERVICIOS_FIJOS),  # servicios a los que se les pueden agregar más filas
+        "extras": list(SERVICIOS_CON_EXTRAS),  # servicios a los que se les pueden agregar más filas
+        "secciones_disenador": [
+            {"id": id_, "nombre": pantalla, "corto": corto}
+            for id_, pantalla, corto, _nombre, _mensaje in SECCIONES_DISENADOR
+        ],
         "maximo_descripcion": MAXIMO_DESCRIPCION,
         "opcionales": sorted(SERVICIOS_OPCIONALES, key=lambda base: clave_alfabetica(NOMBRES_SERVICIO[base])),
         "miscelaneos": SERVICIO_MISCELANEOS,
@@ -786,6 +900,7 @@ def imagen_desde_base64(datos):
 
 
 MAXIMO_TEXTO_COPIADO = 60
+MAXIMO_MENSAJE = 3000  # el mensaje para Reservas puede tener varios renglones
 
 
 def copiar_texto_portapapeles(texto):
@@ -1016,6 +1131,29 @@ class Api:
         """Copia una cifra de la pantalla ("$ 1,161.00", "Q 9,149.00")."""
         texto = str(texto or "").strip()
         if not texto or len(texto) > MAXIMO_TEXTO_COPIADO:
+            return {"ok": False, "mensaje": "No hay nada que copiar."}
+        try:
+            copiar_texto_portapapeles(texto)
+        except Exception as error:  # portapapeles de Windows ocupado
+            registrar_error(traceback.format_exc())
+            return {"ok": False, "mensaje": f"No se pudo copiar.\n{error}"}
+        return {"ok": True}
+
+    @con_registro
+    def generar_mensaje(self, estado):
+        """Mensaje con los costos netos de cada servicio, listo para mandarlo a Reservas."""
+        resultado = calcular_estado(estado)
+        if not resultado.get("ok"):
+            return {"ok": False, "mensaje": resultado.get("mensaje") or "Revisa los montos antes de generar el mensaje."}
+        if not resultado.get("mensaje"):
+            return {"ok": False, "mensaje": "Escribe algún monto para generar el mensaje."}
+        return {"ok": True, "mensaje": resultado["mensaje"]}
+
+    @con_registro
+    def copiar_mensaje(self, texto):
+        """Copia el mensaje tal como quedó en la ventana (la persona pudo editarlo)."""
+        texto = str(texto or "").strip()
+        if not texto or len(texto) > MAXIMO_MENSAJE:
             return {"ok": False, "mensaje": "No hay nada que copiar."}
         try:
             copiar_texto_portapapeles(texto)

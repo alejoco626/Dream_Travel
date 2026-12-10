@@ -51,6 +51,9 @@ MODO_CAPTURA = {"DISEÑADOR": MODO_PERSONA}
 MODO_REPARTO = "reparto"
 
 SERVICIOS_FIJOS = ("BOLETOS NETOS", "DISEÑADOR")
+SERVICIO_CRUCEROS = "CRUCEROS"
+# Servicios a los que se les pueden agregar más filas (Crucero 1, 2, 3…).
+SERVICIOS_CON_EXTRAS = SERVICIOS_FIJOS + (SERVICIO_CRUCEROS,)
 SERVICIOS_OPCIONALES = (
     "CIRCUITOS",
     "CRUCEROS",
@@ -82,6 +85,27 @@ NOMBRES_SERVICIO = {
     "EXTRA IMP": "Extra IMP",
 }
 
+# Lo que puede incluir el Diseñador: id, texto en la pantalla, texto corto, nombre en la tabla del
+# presupuesto y nombre en el mensaje para Reservas.
+SECCIONES_DISENADOR = (
+    ("hotel", "Hotel", "Hotel", "Hotel", "HOSPEDAJE"),
+    ("tours", "Tours (actividades)", "Tours", "Tours", "TOURS"),
+    ("traslados", "Traslados", "Traslados", "Traslados", "TRASLADOS"),
+    ("vehiculos", "Alquiler de vehículos", "Alquiler", "Alquiler de vehículos", "ALQUILER DE VEHÍCULOS"),
+)
+
+# Nombre de cada servicio en el mensaje para Reservas (el resto va en mayúsculas tal cual).
+ETIQUETAS_MENSAJE = {
+    "BOLETOS NETOS": "BOLETOS",
+    "CRUCEROS": "CRUCERO",
+    "SEGURO DE VIAJE": "SEGURO",
+    "EXTRA IMP": "IMP",
+    "ENTRADAS EVENTOS": "ENTRADAS",
+    "OPERADOR DIRECTO / JACKELINE": "OPERADOR",
+    "TRASLADOS / SUPERVISOR": "TRASLADOS",
+    "VISADOS O PERMISOS": "VISADOS",
+}
+
 SUBTIPOS_MISCELANEOS = (
     "Misceláneos",
     "Asientos",
@@ -106,10 +130,11 @@ DESCRIPCION_SERVICIO = {
     "resta para sacar lo que paga cada niño e infante. Los boletos son la base del monto para reservar. "
     "Con el botón «Boleto extra» se agregan más, con el mismo porcentaje.",
     "DISEÑADOR": "Costo del diseñador del viaje, por persona. Se puede escribir directo o abrir el desglose "
-    "(Hotel, Tours y Traslados): el Diseñador suma lo que elijas. En Tours se agregan también las compras "
+    "(Hotel, Tours, Traslados y Alquiler de vehículos): el Diseñador suma lo que elijas. En Tours se agregan también las compras "
     "que no salen en el diseñador, como las entradas. También es la base del Ajuste de diseñador.",
     "CIRCUITOS": "Circuitos y recorridos organizados. Se captura como los demás servicios: el total de cada grupo.",
-    "CRUCEROS": "Cruceros. Se captura como los demás servicios: el total de cada grupo.",
+    "CRUCEROS": "Cruceros. Se captura como los demás servicios: el total de cada grupo. "
+    "Con «Crucero extra» se agregan más (Crucero 1, 2, 3…) y a cada uno se le escribe su nombre.",
     "OPERADOR DIRECTO / JACKELINE": "Servicios que se contratan directamente con el operador. "
     "Se captura como los demás servicios: el total de cada grupo.",
     "ENTRADAS EVENTOS": "Entradas a eventos y espectáculos. Se captura como los demás servicios: el total de cada grupo. "

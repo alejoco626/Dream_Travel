@@ -54,6 +54,7 @@
       <symbol id="i-moneda" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5" /><path d="M14.5 9.2c-.5-.8-1.4-1.2-2.5-1.2-1.4 0-2.5.8-2.5 2s1.1 1.6 2.5 2 2.5.8 2.5 2-1.1 2-2.5 2c-1.1 0-2-.4-2.5-1.2M12 6.5v1.5M12 16v1.5" /></symbol>
       <symbol id="i-luna" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z" /></symbol>
       <symbol id="i-sol" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4" /><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6L7 7M17 17l1.4 1.4M5.6 18.4L7 17M17 7l1.4-1.4" /></symbol>
+      <symbol id="i-mensaje" viewBox="0 0 24 24"><path d="M5 5h14a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1h-8l-4.5 3.5V17H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1z" /><path d="M8 9.5h8M8 13h5" /></symbol>
       <symbol id="i-alerta" viewBox="0 0 24 24">
         <circle cx="12" cy="12" r="9" /><path d="M12 7.5v5.5M12 16.5v.01" />
       </symbol>
@@ -180,12 +181,18 @@
             </div>
           </section>
 
-          <!-- DESGLOSE -->
+          <!-- PRESUPUESTO (uso interno) -->
           <section class="tarjeta" aria-labelledby="t-desglose">
             <div class="cabeza-seccion con-interruptor cabeza-desglose">
-              <h2 class="titulo-seccion" id="t-desglose">DESGLOSE</h2>
+              <h2 class="titulo-seccion" id="t-desglose">PRESUPUESTO</h2>
+              <span class="nota-interna" data-ayuda="Muestra costos netos: es para el equipo, no se le manda al cliente">
+                <svg class="icono"><use href="#i-alerta" /></svg>No enviar al cliente
+              </span>
+              <button class="boton suave pequeno" id="boton-mensaje" type="button" data-ayuda="Crea el mensaje con los costos para copiarlo y mandarlo a Reservas">
+                <svg class="icono"><use href="#i-mensaje" /></svg><span>Generar mensaje</span>
+              </button>
               <button class="boton enlace boton-desglose" id="boton-desglose" type="button" aria-expanded="false">
-                <span>Ver desglose</span><svg class="icono"><use href="#i-flecha" /></svg>
+                <span>Ver presupuesto</span><svg class="icono"><use href="#i-flecha" /></svg>
               </button>
             </div>
             <div class="contenido">

@@ -16,12 +16,8 @@
   const CLAVES = ["adultos", "adultos_ninos", "adultos_ninos_infantes"];
   const CLAVES_TODAS = CLAVES.concat("total");
   const DISENADOR = "DISEÑADOR";
-  const NOMBRE_EXTRA = { "BOLETOS NETOS": "Boleto extra", [DISENADOR]: "Diseñador extra" };
-  const SECCIONES_DISENADOR = [
-    { id: "hotel", nombre: "Hotel" },
-    { id: "tours", nombre: "Tours (actividades)" },
-    { id: "traslados", nombre: "Traslados" },
-  ];
+  const CRUCEROS = "CRUCEROS";
+  const NOMBRE_EXTRA = { "BOLETOS NETOS": "Boleto extra", [DISENADOR]: "Diseñador extra", [CRUCEROS]: "Crucero extra" };
   const TIPO_DE_CLAVE = { adultos_ninos: "NIÑOS", adultos_ninos_infantes: "INFANTES" };
   const CLASE_COLUMNA = { adultos: "col-adultos", adultos_ninos: "col-ninos", adultos_ninos_infantes: "col-infantes" };
   const NOMBRE_SINGULAR = { ADULTOS: "Adulto", "NIÑOS": "Niño", INFANTES: "Infante" };
@@ -317,6 +313,7 @@
   }
 
   function construirDesglose(fila, elemento, boton, detalle) {
+    const SECCIONES_DISENADOR = config.secciones_disenador;
     const secciones = {};
     let abierto = false;
 
@@ -368,7 +365,7 @@
     }
 
     function resumen() {
-      const nombres = SECCIONES_DISENADOR.filter(({ id }) => secciones[id].activa).map(({ nombre }) => nombre.split(" ")[0]);
+      const nombres = SECCIONES_DISENADOR.filter(({ id }) => secciones[id].activa).map(({ corto }) => corto);
       texto(detalle, nombres.length ? nombres.join(" · ") : "precio por persona");
     }
 
@@ -444,7 +441,7 @@
       principal.readOnly = hay;
       principal.tabIndex = hay ? -1 : 0;
       principal.classList.toggle("calculado", hay);
-      principal.parentElement.dataset.ayuda = hay ? "Total del desglose: se calcula solo con Hotel, Tours y Traslados" : "";
+      principal.parentElement.dataset.ayuda = hay ? "Total del desglose: se calcula solo con lo que elijas (Hotel, Tours, Traslados, Alquiler de vehículos)" : "";
       if (!hay) return;
       let suma = 0;
       let invalido = null;
@@ -470,7 +467,7 @@
     if (base === DISENADOR) {
       botonDiseno = crear(
         `<button type="button" class="selector-boton" aria-haspopup="true" aria-expanded="false"
-           data-ayuda="Abre el desglose: Hotel, Tours (actividades) y Traslados. El Diseñador suma lo que elijas."><span class="etiqueta"></span>${icono("i-chevron")}</button>`
+           data-ayuda="Abre el desglose: Hotel, Tours, Traslados y Alquiler de vehículos. El Diseñador suma lo que elijas."><span class="etiqueta"></span>${icono("i-chevron")}</button>`
       );
       texto($(".etiqueta", botonDiseno), info.nombre);
       detalleDiseno = texto(crear('<div class="detalle"></div>'), "precio por persona");
@@ -624,6 +621,7 @@
 
   function quitarFila(fila) {
     if (fila.fijo || !filas.includes(fila)) return;
+    if (!fila.extra) filas.filter((otra) => otra.extra && otra.base === fila.base).forEach(quitarFila);
     const teniaFoco = fila.elemento.contains(document.activeElement);
     filas = filas.filter((otra) => otra !== fila);
     ocultarAyuda();
@@ -652,9 +650,10 @@
       ocultarAyuda();
       agregarFila(fila.base, { extra: true });
     });
-    fila.marcaExtra = crear('<span class="marca-extra es-principal" hidden>Principal</span>');
+    fila.marcaExtra = crear(`<span class="marca-extra es-principal" hidden>${fila.base === CRUCEROS ? "Crucero 1" : "Principal"}</span>`);
     const linea = crear('<div class="linea-extra"></div>');
-    linea.append(fila.marcaExtra, boton);
+    // Los cruceros se distinguen por el nombre que se les escribe, también el primero.
+    linea.append(fila.marcaExtra, ...(fila.base === CRUCEROS ? [crearCajaDescripcion(fila)] : []), boton);
     return linea;
   }
 
@@ -662,16 +661,23 @@
   function crearLineaExtra(fila) {
     const linea = crear('<div class="linea-extra"></div>');
     fila.marcaExtra = crear('<span class="marca-extra"></span>');
+    linea.append(fila.marcaExtra, crearCajaDescripcion(fila));
+    return linea;
+  }
+
+  /** Cuadro de texto con el que se nombra un extra (o un crucero); en los cruceros siempre se ve. */
+  function crearCajaDescripcion(fila) {
+    const esCrucero = fila.base === CRUCEROS;
     const caja = crear('<div class="descripcion-extra"></div>');
     const enlace = crear(
       `<button type="button" class="enlace-descripcion" data-ayuda="Escribe una nota para recordar qué es (por ejemplo: vuelo interno, hotel de la boda)">${icono("i-mas")}<span>Agregar descripción</span></button>`
     );
     const campo = crear(
-      `<input class="campo descripcion" maxlength="${config.maximo_descripcion || 60}" placeholder="Ej. Vuelo interno" autocomplete="off" aria-label="Descripción del ${NOMBRE_EXTRA[fila.base].toLowerCase()}" />`
+      `<input class="campo descripcion" maxlength="${config.maximo_descripcion || 60}" placeholder="${esCrucero ? "Nombre del crucero (ej. MSC Seaside)" : "Ej. Vuelo interno"}" autocomplete="off" aria-label="${esCrucero ? "Nombre del crucero" : `Descripción del ${NOMBRE_EXTRA[fila.base].toLowerCase()}`}" />`
     );
     const mostrar = () => {
       const conTexto = campo.value.trim() !== "";
-      campo.hidden = !conTexto && document.activeElement !== campo;
+      campo.hidden = !esCrucero && !conTexto && document.activeElement !== campo;
       enlace.hidden = !campo.hidden;
     };
     // fila.descripcion.value funciona como el valor de un campo: se lee al calcular y se escribe al reabrir una cotización.
@@ -701,15 +707,14 @@
       }
     });
     caja.append(enlace, campo);
-    linea.append(fila.marcaExtra, caja);
     mostrar();
-    return linea;
+    return caja;
   }
 
   /** Vuelve a numerar los extras de un servicio y actualiza el contador del principal. */
   function actualizarExtras(base, conAnimacion = false) {
     const extras = filas.filter((fila) => fila.base === base && fila.extra);
-    extras.forEach((fila, indice) => texto(fila.marcaExtra, `Extra ${indice + 1}`));
+    extras.forEach((fila, indice) => texto(fila.marcaExtra, base === CRUCEROS ? `Crucero ${indice + 2}` : `Extra ${indice + 1}`));
     const principal = filas.find((fila) => fila.base === base && !fila.extra);
     actualizarGrupo(base, conAnimacion);
     if (!principal || !principal.contador) return;
@@ -727,8 +732,8 @@
     }
   }
 
-  const NOMBRE_GRUPO = { "BOLETOS NETOS": "Boletos", [DISENADOR]: "Diseñadores" };
-  const NOTA_GRUPO = { "BOLETOS NETOS": "cada uno suma con su porcentaje", [DISENADOR]: "cada uno con su propio desglose" };
+  const NOMBRE_GRUPO = { "BOLETOS NETOS": "Boletos", [DISENADOR]: "Diseñadores", [CRUCEROS]: "Cruceros" };
+  const NOTA_GRUPO = { "BOLETOS NETOS": "cada uno suma con su porcentaje", [DISENADOR]: "cada uno con su propio desglose", [CRUCEROS]: "cada uno con su propio monto" };
   const cabecerasGrupo = {};
 
   /** Con más de un Boletos o Diseñador, las filas forman un bloque: franja azul continua y un encabezado con el conteo. */
@@ -1278,6 +1283,8 @@
   function aplicarDescuento() {
     medirDescuento();
     $("#panel").classList.toggle("con-descuento", $("#con-descuento").checked);
+    const tabla = $(".tabla-desglose");
+    if (tabla) tabla.classList.toggle("con-descuento", $("#con-descuento").checked);
   }
 
   /** Ancho que necesita la columna "Con descuento" para mostrar las cifras completas. */
@@ -1308,10 +1315,8 @@
           incluye[tipo] = casilla.checked;
         });
         const servicio = { base: fila.base, subtipo: fila.subtipo ? fila.subtipo.value : null, montos, incluye };
-        if (fila.extra) {
-          servicio.extra = true;
-          servicio.descripcion = fila.descripcion.value.trim();
-        }
+        if (fila.extra) servicio.extra = true;
+        if (fila.descripcion) servicio.descripcion = fila.descripcion.value.trim();
         if (fila.desglose) servicio.desglose = fila.desglose.leer();
         return servicio;
       }),
@@ -1646,11 +1651,20 @@
       return;
     }
     const tabla = crear("<table class=\"tabla-desglose\"><thead><tr></tr></thead><tbody></tbody></table>");
-    desglose.encabezados.forEach((titulo) => $("thead tr", tabla).append(texto(document.createElement("th"), titulo)));
+    tabla.classList.toggle("con-descuento", $("#con-descuento").checked);
+    const COLUMNAS = desglose.encabezados.length;
+    // Columnas de cifras: 0 costo neto total, 1 con descuento, 2 costo por persona, 3 y 4 el PVP.
+    const claseCifra = (columna) => (columna === 1 ? "col-descuento" : columna >= 3 ? "pvp" : "");
+    desglose.encabezados.forEach((titulo, columna) => {
+      const celda = texto(document.createElement("th"), titulo);
+      if (columna === 2) celda.className = "col-descuento";
+      $("thead tr", tabla).append(celda);
+    });
     const cuerpo = $("tbody", tabla);
+    const separador = () => crear(`<tr class="separador"><td colspan="${COLUMNAS}"></td></tr>`);
     desglose.grupos.forEach((grupo, indice) => {
-      if (indice) cuerpo.append(crear('<tr class="separador"><td colspan="5"></td></tr>'));
-      const encabezado = crear('<tr class="grupo"><td colspan="5"></td></tr>');
+      if (indice) cuerpo.append(separador());
+      const encabezado = crear(`<tr class="grupo"><td colspan="${COLUMNAS}"></td></tr>`);
       texto($("td", encabezado), grupo.nombre);
       cuerpo.append(encabezado);
       grupo.renglones.forEach((renglon) => {
@@ -1658,24 +1672,77 @@
         fila.append(texto(document.createElement("td"), renglon.concepto));
         renglon.valores.forEach((valor, columna) => {
           const celda = texto(document.createElement("td"), valor);
-          if (columna >= 2) celda.className = "pvp";
+          celda.className = claseCifra(columna);
           fila.append(celda);
         });
         cuerpo.append(fila);
       });
     });
-    cuerpo.append(crear('<tr class="separador"><td colspan="5"></td></tr>'));
+    cuerpo.append(separador());
     const total = crear('<tr class="total"><td>TOTAL</td></tr>');
-    desglose.totales.forEach((valor) => total.append(texto(document.createElement("td"), valor)));
+    desglose.totales.forEach((valor, columna) => {
+      const celda = texto(document.createElement("td"), valor);
+      if (columna === 1) celda.className = "col-descuento";
+      total.append(celda);
+    });
     cuerpo.append(total);
     contenedor.append(tabla);
+  }
+
+  /** Mensaje con los costos para Reservas: se puede editar antes de copiarlo. */
+  async function generarMensaje() {
+    const boton = $("#boton-mensaje");
+    await conCarga(boton, async () => {
+      if (temporizador) await calcular(false);
+      const estado = estadoCompleto();
+      const respuesta = await api.generar_mensaje(estado);
+      if (!respuesta || !respuesta.ok) {
+        avisar((respuesta && respuesta.mensaje) || "No se pudo generar el mensaje.", "error", 3200);
+        return;
+      }
+      mostrarMensaje(respuesta.mensaje);
+    });
+  }
+
+  function mostrarMensaje(mensaje) {
+    const contenido = crear(`
+      <div class="mensaje-reservas">
+        <textarea class="campo texto-mensaje" id="texto-mensaje" spellcheck="false" aria-label="Mensaje para Reservas"></textarea>
+        <p class="nota">Son costos netos: sirve para el equipo, no para el cliente. Puedes editarlo antes de copiarlo.</p>
+      </div>`);
+    const area = $("textarea", contenido);
+    area.value = mensaje;
+    area.rows = Math.min(14, mensaje.split("\n").length + 1);
+    abrirDialogo({
+      titulo: "Mensaje de presupuesto",
+      icono: "i-mensaje",
+      clase: "dialogo-mensaje",
+      contenido,
+      enfocar: area,
+      botones: [
+        { texto: "Cerrar" },
+        {
+          texto: "Copiar mensaje",
+          clase: "primario",
+          accion: async (cerrar) => {
+            const respuesta = await api.copiar_mensaje(area.value);
+            if (!respuesta || !respuesta.ok) {
+              avisar((respuesta && respuesta.mensaje) || "No se pudo copiar.", "error", 3200);
+              return;
+            }
+            avisar("Mensaje copiado", "exito", 1500);
+            cerrar();
+          },
+        },
+      ],
+    });
   }
 
   function alternarDesglose() {
     const boton = $("#boton-desglose");
     const abrir = boton.getAttribute("aria-expanded") !== "true";
     boton.setAttribute("aria-expanded", String(abrir));
-    texto($("span", boton), abrir ? "Ocultar desglose" : "Ver desglose");
+    texto($("span", boton), abrir ? "Ocultar presupuesto" : "Ver presupuesto");
     $("#bloque-desglose").classList.toggle("cerrado", !abrir);
   }
 
@@ -2190,7 +2257,7 @@
       let fila = esExtra ? null : filas.find((f) => f.fijo && f.base === servicio.base && !usados.has(f));
       if (!fila) fila = agregarFila(servicio.base, { enfocar: false, animar: false, calcular: false, extra: esExtra });
       usados.add(fila);
-      if (fila.extra && fila.descripcion) fila.descripcion.value = servicio.descripcion || "";
+      if (fila.descripcion) fila.descripcion.value = servicio.descripcion || "";
       if (fila.subtipo && servicio.subtipo) fila.subtipo.value = servicio.subtipo;
       Object.entries(servicio.incluye || {}).forEach(([tipo, valor]) => {
         if (fila.marcas[tipo]) fila.marcas[tipo].checked = Boolean(valor);
@@ -2694,11 +2761,12 @@
         .join("+");
     // [ícono, título, descripción, imagen opcional de img/guia]
     const funciones = [
-      ["i-mas", "Boletos y diseñadores extra", "Con «Boleto extra» y «Diseñador extra» agregas todos los que necesites. Quedan agrupados con su conteo, cada uno con el mismo porcentaje que el principal, y puedes ponerles una descripción.", "servicios"],
+      ["i-mas", "Boletos, diseñadores y cruceros extra", "Con «Boleto extra», «Diseñador extra» y «Crucero extra» agregas todos los que necesites. Quedan agrupados con su conteo, cada uno con el mismo porcentaje que el principal, y puedes ponerles una descripción.", "servicios"],
       ["i-moneda", "Visacuotas", "Elige el banco y la cantidad de cuotas (con la escala o escribiéndola). Banco Industrial permite hasta 18 sin recargo y los demás bancos hasta 12; si pasas ese máximo se agrega un 5 % y se muestra la cuota mensual.", "visacuotas"],
       ["i-calendario", "Monto para reservar y fecha de pago", "El monto suma los boletos, el seguro y las entradas a eventos, cada uno con su porcentaje, y a un lado ves qué servicios incluye. La fecha de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda.", "pago"],
       ["i-lista", "Detalles de pago", "Precio por persona, total en dólares y quetzales, y la cuota de visacuotas. Toca cualquier cifra para copiarla tal como se ve.", "presupuesto"],
-      ["i-lista", "Desglose", "Costo y PVP de cada servicio. Siempre sale en la captura, aunque esté plegado.", "desglose"],
+      ["i-lista", "Presupuesto", "Costo y PVP de cada servicio, con lo que se cotizó en el Diseñador y la columna «Con descuento». Es de uso interno: no se envía al cliente. Siempre sale en la captura, aunque esté plegado.", "desglose"],
+      ["i-mensaje", "Generar mensaje", "Arma el mensaje con el costo de cada servicio, el IMP y el total, listo para copiar y mandar a Reservas. Puedes editarlo antes de copiarlo.", "desglose"],
       ["i-guardar", "Guardar negociación", `Guarda el enlace de Bitrix24, el nombre de la negociación (opcional), el Total PVP y toda la configuración. ${atajo("Ctrl", "G")}`, "guardar"],
       ["i-intercambiar", "Otras herramientas", `La caja de abajo tiene dos ayudas. La conversión pasa quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. El ajuste compara el precio por adulto que quieres ofrecer contra el actual. Ninguno cambia el presupuesto.`, "herramientas"],
       ["i-luna", "Modo claro y oscuro", "El botón de la luna, arriba a la derecha, cambia el tema. La calculadora recuerda tu elección.", "tema_oscuro"],
@@ -2882,6 +2950,7 @@
       if (cifra && !window.getSelection().toString()) copiarCifra(cifra);
     });
     $("#boton-desglose").addEventListener("click", alternarDesglose);
+    $("#boton-mensaje").addEventListener("click", generarMensaje);
     $("#redondear").addEventListener("change", () => calcular(false));
     $("#repartir").addEventListener("change", () => aplicarReparto());
     $("#con-descuento").addEventListener("change", aplicarDescuento);

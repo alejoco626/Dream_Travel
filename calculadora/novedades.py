@@ -24,6 +24,8 @@ NOVEDADES = {
             "El monto para reservar suma boletos, seguro y entradas a eventos, y muestra qué incluye",
             "La fecha de pago indica el tiempo que queda: verde, amarillo o rojo",
             "La ventana de Funciones trae capturas de cada apartado",
+            "Cruceros extra: Crucero 1, 2, 3… cada uno con su nombre",
+            "Botón «Generar mensaje» en el Presupuesto: los costos listos para mandar a Reservas",
         ],
         "cambios": [
             "Rediseño con secciones más claras; la barra azul dice «Presupuesto general» y el panel «Detalles de pago»",
@@ -31,6 +33,8 @@ NOVEDADES = {
             "Las capturas de pantalla salen con mucha más resolución y el archivo pesa menos",
             "«Nombre de referencia» ahora es «Nombre de la negociación»",
             "Más palabras para encontrar cada servicio en el buscador",
+            "El Desglose ahora es «Presupuesto», con aviso de no enviar al cliente y columna «Con descuento»",
+            "El Diseñador muestra en el Presupuesto lo que se cotizó (Hotel, Tours…) y suma Alquiler de vehículos",
         ],
     },
     "1.0.24": {

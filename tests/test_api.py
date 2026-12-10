@@ -70,14 +70,16 @@ class PruebaCalculo(unittest.TestCase):
             referencia["totales"],
         )
         desglose = resultado["desglose"]
+        sin_descuento = lambda cifras: cifras[:1] + cifras[2:]  # la columna «Con descuento» es nueva
         plano = list(desglose["encabezados"])
+        del plano[2]
         for grupo in desglose["grupos"]:
             plano.append(grupo["nombre"])
             for renglon in grupo["renglones"]:
                 plano.append(renglon["concepto"])
-                plano.extend(renglon["valores"])
+                plano.extend(sin_descuento(renglon["valores"]))
         plano.append("TOTAL")
-        plano.extend(desglose["totales"])
+        plano.extend(sin_descuento(desglose["totales"]))
         self.assertEqual(plano, referencia["desglose"])
 
     def test_redondeo(self):
@@ -347,8 +349,8 @@ class PruebaApi(unittest.TestCase):
             publicos,
             [
                 "abrir_carpeta", "abrir_enlace", "abrir_negociacion", "buscar_actualizacion", "calcular",
-                "convertir_moneda", "copiar_captura", "copiar_datos", "copiar_texto", "descargar_actualizacion", "estado_descarga",
-                "exportar_historial", "formatear_monto", "guardar_negociacion", "guardar_tema", "historial_resumen", "inicio",
+                "convertir_moneda", "copiar_captura", "copiar_datos", "copiar_mensaje", "copiar_texto", "descargar_actualizacion", "estado_descarga",
+                "exportar_historial", "formatear_monto", "generar_mensaje", "guardar_negociacion", "guardar_tema", "historial_resumen", "inicio",
                 "instalar_actualizacion", "listo", "pegar_datos", "preparar_guardado", "quitar_negociacion",
                 "registrar_error_pagina", "revisar_enlace", "revisar_pago",
             ],
@@ -528,6 +530,127 @@ class PruebaVisacuotas(unittest.TestCase):
     def test_se_guarda_con_la_cotizacion(self):
         limpio = api.limpiar_estado({"visacuotas": {"activo": True, "banco": "BI", "cuotas": "6"}})
         self.assertEqual(limpio["visacuotas"]["banco"], "BI")
+
+
+class PruebaPresupuestoDetallado(unittest.TestCase):
+    """Presupuesto con lo que se cotizó, cruceros numerados, columna con descuento y mensaje para Reservas."""
+
+    def calcular(self, servicios, personas=None, **cambios):
+        estado = {"personas": personas or {"ADULTOS": "1", "NIÑOS": "0", "INFANTES": "0"}, "servicios": servicios, "redondear": False}
+        estado.update(cambios)
+        return api.calcular_estado(estado)
+
+    @staticmethod
+    def disenador(**secciones):
+        """Diseñador con desglose: cada sección es el monto por adulto."""
+        return {
+            "base": "DISEÑADOR",
+            "montos": {"adultos": "0", "adultos_ninos": "0", "adultos_ninos_infantes": "0"},
+            "desglose": {
+                "abierto": True,
+                "secciones": {
+                    id_: {"activa": True, "montos": {"adultos": monto, "adultos_ninos": "0", "adultos_ninos_infantes": "0", "total": "0"}}
+                    for id_, monto in secciones.items()
+                },
+            },
+        }
+
+    @staticmethod
+    def grupos(resultado):
+        return [grupo["nombre"] for grupo in resultado["desglose"]["grupos"]]
+
+    def test_disenador_muestra_solo_lo_que_se_cotizo(self):
+        self.assertEqual(self.grupos(self.calcular([self.disenador(hotel="500")])), ["Hotel"])
+        self.assertEqual(
+            self.grupos(self.calcular([self.disenador(hotel="500", tours="120")])), ["Hotel", "Tours"]
+        )
+
+    def test_alquiler_de_vehiculos_es_una_seccion_del_disenador(self):
+        resultado = self.calcular([self.disenador(vehiculos="90")])
+        self.assertEqual(self.grupos(resultado), ["Alquiler de vehículos"])
+        self.assertIn("ALQUILER DE VEHÍCULOS", resultado["mensaje"])
+
+    def test_partir_el_disenador_no_cambia_el_total(self):
+        partido = self.calcular([self.disenador(hotel="500", tours="120", traslados="30")])
+        junto = self.calcular([{"base": "DISEÑADOR", "montos": {"adultos": "650", "adultos_ninos": "0", "adultos_ninos_infantes": "0"}}])
+        self.assertEqual(partido["totales"]["pvp"], junto["totales"]["pvp"])
+        self.assertEqual(partido["desglose"]["totales"], junto["desglose"]["totales"])
+
+    def test_extra_de_disenador_se_identifica_con_su_nombre(self):
+        extra = {**self.disenador(hotel="200"), "extra": True, "descripcion": "Boda"}
+        grupos = self.grupos(self.calcular([self.disenador(hotel="500"), extra]))
+        self.assertEqual(grupos, ["Hotel", "Hotel · Diseñador extra 1 · Boda"])
+
+    def test_etiquetas_de_reparto_siguen_a_las_filas_de_la_pantalla(self):
+        resultado = self.calcular([{"base": "BOLETOS NETOS", "montos": {"adultos": "100"}}, self.disenador(hotel="500", tours="120")])
+        self.assertEqual(len(resultado["reparto"]), 2)
+        self.assertEqual(resultado["reparto"][1], {"ADULTOS": "$ 620.00"})
+
+    def test_cruceros_numerados_con_su_nombre(self):
+        solo = self.calcular([{"base": "CRUCEROS", "montos": {"adultos": "100"}}])
+        self.assertEqual(self.grupos(solo), ["Cruceros"])
+        varios = self.calcular(
+            [
+                {"base": "CRUCEROS", "descripcion": "MSC", "montos": {"adultos": "100"}},
+                {"base": "CRUCEROS", "extra": True, "descripcion": "Costa", "montos": {"adultos": "200"}},
+                {"base": "CRUCEROS", "extra": True, "montos": {"adultos": "50"}},
+            ]
+        )
+        self.assertEqual(self.grupos(varios), ["Crucero 1 · MSC", "Crucero 2 · Costa", "Crucero 3"])
+        self.assertIn("CRUCERO 2 · COSTA", varios["mensaje"])
+
+    def test_los_cruceros_admiten_extras_pero_el_seguro_no(self):
+        self.assertTrue(api.es_extra({"base": "CRUCEROS", "extra": True}))
+        self.assertFalse(api.es_extra({"base": "SEGURO DE VIAJE", "extra": True}))
+
+    def test_columna_con_descuento_junto_al_costo_neto_total(self):
+        desglose = self.calcular([{"base": "BOLETOS NETOS", "montos": {"adultos": "840"}}])["desglose"]
+        self.assertEqual(desglose["encabezados"][1:3], ["Costo neto total", "Con descuento"])
+        self.assertEqual(desglose["grupos"][0]["renglones"][0]["valores"][:2], ["$ 840.00", "$ 800.00"])
+        self.assertEqual(desglose["totales"][:2], ["$ 840.00", "$ 800.00"])
+
+    def test_mensaje_para_reservas(self):
+        resultado = self.calcular(
+            [
+                {"base": "BOLETOS NETOS", "montos": {"adultos": "735"}},
+                self.disenador(hotel="1121.19", traslados="40"),
+                {"base": "EXTRA IMP", "montos": {"adultos": "132.57"}},
+            ]
+        )
+        self.assertEqual(
+            resultado["mensaje"].split("\n"),
+            [
+                "BOLETOS      $ 735.00",
+                "HOSPEDAJE  $ 1,121.19",
+                "TRASLADOS     $ 40.00",
+                "IMP          $ 132.57",
+                "TOTAL      $ 2,028.76",
+            ],
+        )
+
+    def test_el_imp_siempre_va_al_final_y_el_mensaje_sin_montos_queda_vacio(self):
+        resultado = self.calcular(
+            [{"base": "EXTRA IMP", "montos": {"adultos": "10"}}, {"base": "SEGURO DE VIAJE", "montos": {"adultos": "20"}}]
+        )
+        self.assertEqual([renglon.split()[0] for renglon in resultado["mensaje"].split("\n")], ["SEGURO", "IMP", "TOTAL"])
+        self.assertEqual(self.calcular([{"base": "BOLETOS NETOS", "montos": {"adultos": "0"}}])["mensaje"], "")
+
+    def test_generar_y_copiar_mensaje(self):
+        estado = {"personas": {"ADULTOS": "1", "NIÑOS": "0", "INFANTES": "0"}, "servicios": [{"base": "BOLETOS NETOS", "montos": {"adultos": "100"}}]}
+        respuesta = api.Api().generar_mensaje(estado)
+        self.assertTrue(respuesta["ok"] and respuesta["mensaje"].startswith("BOLETOS"))
+        vacio = api.Api().generar_mensaje({"personas": {"ADULTOS": "1"}, "servicios": []})
+        self.assertFalse(vacio["ok"])
+        copiados = []
+        with mock.patch.object(api, "copiar_texto_portapapeles", copiados.append):
+            self.assertTrue(api.Api().copiar_mensaje(respuesta["mensaje"])["ok"])
+            self.assertFalse(api.Api().copiar_mensaje("x" * (api.MAXIMO_MENSAJE + 1))["ok"])
+        self.assertEqual(copiados, [respuesta["mensaje"]])
+
+    def test_un_monto_malo_dentro_del_desglose_marca_la_fila_del_disenador(self):
+        resultado = self.calcular([{"base": "BOLETOS NETOS"}, self.disenador(hotel="abc")])
+        self.assertFalse(resultado["ok"])
+        self.assertEqual(resultado["campo"]["fila"], 1)
 
 
 if __name__ == "__main__":
