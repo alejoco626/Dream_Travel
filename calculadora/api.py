@@ -837,6 +837,18 @@ def texto_a_datos(texto):
     return limpiar_estado(estado)
 
 
+def guardar_png_ligero(imagen, ruta):
+    """Guarda la captura como PNG de 256 colores: la interfaz usa pocos tonos, así que
+    pesa menos de la mitad y se ve igual. Si algo falla se guarda el PNG completo."""
+    from PIL import Image
+
+    rgb = imagen.convert("RGB")
+    try:
+        rgb.quantize(256, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).save(ruta, "PNG")
+    except Exception:  # Pillow viejo o imagen rara
+        rgb.save(ruta, "PNG")
+
+
 def copiar_imagen_portapapeles(imagen):
     if plataforma.ES_MAC:
         plataforma.copiar_imagen_mac(imagen)
@@ -903,6 +915,7 @@ class Api:
         self._candado = threading.Lock()
         self._historial = historial.Historial()
         self._ultima_captura = None
+        self._hilo_captura = None
 
     def _asignar_ventana(self, ventana):
         self._ventana = ventana
@@ -966,7 +979,9 @@ class Api:
                 historial.limpiar_referencia(info.get("referencia")),
                 re.sub(r"\D", "", str(info.get("negociacion") or "")),
             )
-            imagen.convert("RGB").save(ruta, "PNG")
+            open(ruta, "xb").close()  # reserva el nombre y confirma que se puede escribir
+            self._hilo_captura = threading.Thread(target=self._guardar_captura, args=(imagen, ruta))
+            self._hilo_captura.start()
             guardada = os.path.basename(ruta)
             self._ultima_captura = ruta
         except Exception:  # carpeta sin permiso, disco lleno...
@@ -974,6 +989,17 @@ class Api:
         if not copiada and not guardada:
             return {"ok": False, "mensaje": "No se pudo copiar ni guardar la captura."}
         return {"ok": True, "copiada": bool(copiada), "archivo": guardada}
+
+    def _guardar_captura(self, imagen, ruta):
+        """Comprime y escribe el archivo después de copiar la captura, para no hacer esperar a quien la toma."""
+        try:
+            guardar_png_ligero(imagen, ruta)
+        except Exception:  # disco lleno, carpeta bloqueada...
+            registrar_error(traceback.format_exc())
+            try:
+                os.remove(ruta)
+            except OSError:
+                pass
 
     @con_registro
     def guardar_tema(self, tema):

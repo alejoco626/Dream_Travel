@@ -1715,8 +1715,8 @@
   }
 
   // ---------------------------------------------------------------- captura
-  /** La captura se dibuja a 3x (o más en pantallas densas) para que al acercarla el texto siga nítido; se limita para no pasar el tope del lienzo. */
-  const ESCALA_CAPTURA = 3;
+  /** La captura se dibuja a 4x (o más en pantallas densas) para que al acercarla el texto siga nítido; se limita para no pasar el tope del lienzo. */
+  const ESCALA_CAPTURA = 4;
   const PIXELES_MAXIMOS = 36000000;
   function escalaCaptura(elemento) {
     const deseada = Math.max(ESCALA_CAPTURA, window.devicePixelRatio || 1);

@@ -418,12 +418,30 @@ class PruebaApi(unittest.TestCase):
         datos = "data:image/png;base64," + base64.b64encode(salida.getvalue()).decode()
         copiadas = []
         with mock.patch.object(api, "copiar_imagen_portapapeles", copiadas.append):
-            respuesta = api.Api().copiar_captura(datos)
+            programa = api.Api()
+            respuesta = programa.copiar_captura(datos)
+            programa._hilo_captura.join()
             self.assertTrue(respuesta["ok"] and respuesta["copiada"])
             self.assertTrue(respuesta["archivo"].endswith(".png"))
+            self.assertGreater(os.path.getsize(programa._ultima_captura), 0)
         self.assertEqual(copiadas[0].size, (4, 3))
         with mock.patch.object(api, "registrar_error"):
             self.assertFalse(api.Api().copiar_captura("no es una imagen")["ok"])
+
+    def test_png_ligero_pesa_menos_y_conserva_el_tamano(self):
+        import tempfile
+        from PIL import Image, ImageDraw
+
+        imagen = Image.new("RGB", (600, 400), "#eef2f6")
+        ImageDraw.Draw(imagen).rectangle((40, 40, 300, 200), fill="#003d6b")
+        with tempfile.TemporaryDirectory() as carpeta:
+            completo, ligero = os.path.join(carpeta, "a.png"), os.path.join(carpeta, "b.png")
+            imagen.save(completo, "PNG")
+            api.guardar_png_ligero(imagen, ligero)
+            self.assertLessEqual(os.path.getsize(ligero), os.path.getsize(completo))
+            with Image.open(ligero) as abierta:
+                self.assertEqual(abierta.size, (600, 400))
+                self.assertEqual(abierta.convert("RGB").getpixel((100, 100)), (0, 61, 107))
 
     def test_descarga_que_falla_con_error_raro_no_se_queda_quieta(self):
         import http.client

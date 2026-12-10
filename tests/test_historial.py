@@ -218,6 +218,7 @@ class PruebaApiHistorial(unittest.TestCase):
         datos = "data:image/png;base64," + base64.b64encode(salida.getvalue()).decode()
         with mock.patch.object(api, "copiar_imagen_portapapeles", side_effect=OSError("ocupado")):
             r = self.api.copiar_captura(datos, {"estado": self.estado, "referencia": "Familia López"})
+            self.api._hilo_captura.join()
         self.assertTrue(r["ok"])
         self.assertFalse(r["copiada"])
         self.assertEqual(r["archivo"], "2026-11-24 11h36 · Familia López · 3A 2N · $4,701.png")
