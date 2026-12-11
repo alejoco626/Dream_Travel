@@ -296,36 +296,46 @@
 
           <!-- OTRAS HERRAMIENTAS: ayudas que no cambian el presupuesto -->
           <section class="tarjeta tarjeta-herramientas" aria-labelledby="t-otras">
-            <div class="cabeza-seccion"><h2 class="titulo-seccion" id="t-otras">Otras herramientas</h2></div>
-            <div class="esqueleto">
-              <div class="barra-esqueleto" style="width: 90%"></div>
-              <div class="barra-esqueleto" style="width: 70%"></div>
-            </div>
-            <div class="contenido">
-              <section class="herramientas" aria-label="Herramientas">
-                <div class="herramienta" id="herramienta-conversion" data-origen="GTQ">
-                  <span class="nombre-herramienta" id="t-convertir">Conversión</span>
-                  <label class="campo-quetzales">
-                    <span class="prefijo" id="convertir-prefijo">Q</span>
-                    <input class="campo monto chico" id="convertir-q" autocomplete="off" aria-labelledby="t-convertir" />
-                  </label>
-                  <button class="boton-icono intercambiar" id="convertir-intercambiar" type="button" aria-label="Cambiar a dólares → quetzales">
-                    <svg class="icono"><use href="#i-intercambiar" /></svg>
-                  </button>
-                  <span class="valor copiable" id="convertir-usd">$ 0.00</span>
+            <button class="cabeza-seccion cabeza-plegable" id="boton-herramientas" type="button" aria-expanded="false" aria-controls="bloque-herramientas">
+              <span class="textos-cabeza">
+                <span class="titulo-seccion" id="t-otras">Otras herramientas</span>
+                <span class="pista-cabeza">Conversión · Ajuste de diseñador</span>
+              </span>
+              <svg class="icono"><use href="#i-flecha" /></svg>
+            </button>
+            <div class="plegable cerrado" id="bloque-herramientas" inert>
+              <div class="interior">
+                <div class="esqueleto">
+                  <div class="barra-esqueleto" style="width: 90%"></div>
+                  <div class="barra-esqueleto" style="width: 70%"></div>
                 </div>
-                <div class="herramienta ajuste">
-                  <div class="linea">
-                    <span class="nombre-herramienta" id="t-ajuste">Ajuste de diseñador</span>
-                    <span class="detalle">Adulto actual <span class="copiable" id="ajuste-actual">$ 0.00</span></span>
-                  </div>
-                  <div class="linea">
-                    <input class="campo monto chico" id="ajuste-nuevo" autocomplete="off" placeholder="Nuevo precio" aria-labelledby="t-ajuste" data-ayuda="Precio por adulto que quieres ofrecer" />
-                    <span class="detalle">Diferencia</span>
-                    <span class="valor diferencia copiable" id="ajuste-diferencia">—</span>
-                  </div>
+                <div class="contenido">
+                  <section class="herramientas" aria-label="Herramientas">
+                    <div class="herramienta" id="herramienta-conversion" data-origen="GTQ">
+                      <span class="nombre-herramienta" id="t-convertir">Conversión</span>
+                      <label class="campo-quetzales">
+                        <span class="prefijo" id="convertir-prefijo">Q</span>
+                        <input class="campo monto chico" id="convertir-q" autocomplete="off" aria-labelledby="t-convertir" />
+                      </label>
+                      <button class="boton-icono intercambiar" id="convertir-intercambiar" type="button" aria-label="Cambiar a dólares → quetzales">
+                        <svg class="icono"><use href="#i-intercambiar" /></svg>
+                      </button>
+                      <span class="valor copiable" id="convertir-usd">$ 0.00</span>
+                    </div>
+                    <div class="herramienta ajuste">
+                      <div class="linea">
+                        <span class="nombre-herramienta" id="t-ajuste">Ajuste de diseñador</span>
+                        <span class="detalle">Adulto actual <span class="copiable" id="ajuste-actual">$ 0.00</span></span>
+                      </div>
+                      <div class="linea">
+                        <input class="campo monto chico" id="ajuste-nuevo" autocomplete="off" placeholder="Nuevo precio" aria-labelledby="t-ajuste" data-ayuda="Precio por adulto que quieres ofrecer" />
+                        <span class="detalle">Diferencia</span>
+                        <span class="valor diferencia copiable" id="ajuste-diferencia">—</span>
+                      </div>
+                    </div>
+                  </section>
                 </div>
-              </section>
+              </div>
             </div>
           </section>
         </div>

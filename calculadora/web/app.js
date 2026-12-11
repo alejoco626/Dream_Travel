@@ -1746,6 +1746,15 @@
     $("#bloque-desglose").classList.toggle("cerrado", !abrir);
   }
 
+  function alternarHerramientas() {
+    const boton = $("#boton-herramientas");
+    const abrir = boton.getAttribute("aria-expanded") !== "true";
+    boton.setAttribute("aria-expanded", String(abrir));
+    const bloque = $("#bloque-herramientas");
+    bloque.classList.toggle("cerrado", !abrir);
+    bloque.inert = !abrir; // cerradas, sus campos no reciben el foco con Tab
+  }
+
   function limpiar() {
     cerrarFlotante(true);
     negociacionActual = null;
@@ -2768,7 +2777,7 @@
       ["i-lista", "Presupuesto", "Costo y PVP de cada servicio, con lo que se cotizó en el Diseñador y la columna «Con descuento». Es de uso interno: no se envía al cliente. Siempre sale en la captura, aunque esté plegado.", "desglose"],
       ["i-mensaje", "Generar mensaje", "Arma el mensaje con el costo de cada servicio, el IMP y el total, listo para copiar y mandar a Reservas. Puedes editarlo antes de copiarlo.", "desglose"],
       ["i-guardar", "Guardar negociación", `Guarda el enlace de Bitrix24, el nombre de la negociación (opcional), el Total PVP y toda la configuración. ${atajo("Ctrl", "G")}`, "guardar"],
-      ["i-intercambiar", "Otras herramientas", `La caja de abajo tiene dos ayudas. La conversión pasa quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. El ajuste compara el precio por adulto que quieres ofrecer contra el actual. Ninguno cambia el presupuesto.`, "herramientas"],
+      ["i-intercambiar", "Otras herramientas", `La caja de abajo se despliega con un clic y tiene dos ayudas. La conversión pasa quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. El ajuste compara el precio por adulto que quieres ofrecer contra el actual. Ninguno cambia el presupuesto.`, "herramientas"],
       ["i-luna", "Modo claro y oscuro", "El botón de la luna, arriba a la derecha, cambia el tema. La calculadora recuerda tu elección.", "tema_oscuro"],
       ["i-reloj", "Historial", `Negociaciones del mes por día. Abre el enlace o copia montos con un clic, y reabre cualquier cotización. El día 2 de cada mes se guarda un Excel y empieza de nuevo. ${atajo("Ctrl", "H")}`],
       ["i-camara", "Tomar captura", `Copia la calculadora completa como imagen y la guarda en la carpeta Capturas con fecha, nombre de la negociación, personas y monto. ${atajo("Ctrl", "Shift", "S")}`],
@@ -2951,6 +2960,7 @@
     });
     $("#boton-desglose").addEventListener("click", alternarDesglose);
     $("#boton-mensaje").addEventListener("click", generarMensaje);
+    $("#boton-herramientas").addEventListener("click", alternarHerramientas);
     $("#redondear").addEventListener("change", () => calcular(false));
     $("#repartir").addEventListener("change", () => aplicarReparto());
     $("#con-descuento").addEventListener("change", aplicarDescuento);

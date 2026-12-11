@@ -3491,10 +3491,52 @@ mark {
 }
 .tarjeta-herramientas > .cabeza-seccion {
   margin: 0;
-  padding: 11px 20px;
+  padding: 10px 20px;
 }
-.tarjeta-herramientas > .esqueleto,
-.tarjeta-herramientas > .contenido {
+.cabeza-plegable {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border: 0;
+  border-bottom: 1px solid var(--divisor);
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+  transition: background var(--rapido) ease, border-color var(--lento) ease;
+}
+.cabeza-plegable:hover {
+  background: var(--suave);
+}
+.cabeza-plegable[aria-expanded="false"] {
+  border-bottom-color: transparent;
+}
+.cabeza-plegable .textos-cabeza {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cabeza-plegable .titulo-seccion {
+  display: block;
+}
+.pista-cabeza {
+  font-size: 11.5px;
+  color: var(--texto-secundario);
+}
+.cabeza-plegable > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  color: var(--icono);
+  transition: transform var(--lento) var(--curva);
+}
+.cabeza-plegable[aria-expanded="true"] > svg {
+  transform: rotate(180deg);
+}
+.tarjeta-herramientas .interior > .esqueleto,
+.tarjeta-herramientas .interior > .contenido {
   padding: 12px 20px 14px;
 }
 .tarjeta-herramientas .herramientas {

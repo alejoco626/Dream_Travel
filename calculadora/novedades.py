@@ -29,7 +29,7 @@ NOVEDADES = {
         ],
         "cambios": [
             "Rediseño con secciones más claras; la barra azul dice «Presupuesto general» y el panel «Detalles de pago»",
-            "Conversión y ajuste de diseñador pasan a su propia caja, «Otras herramientas»",
+            "Conversión y ajuste de diseñador van en «Otras herramientas», una caja desplegable",
             "Las capturas de pantalla salen con mucha más resolución y el archivo pesa menos",
             "«Nombre de referencia» ahora es «Nombre de la negociación»",
             "Más palabras para encontrar cada servicio en el buscador",
