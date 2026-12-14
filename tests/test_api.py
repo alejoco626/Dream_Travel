@@ -137,9 +137,9 @@ class PruebaCalculo(unittest.TestCase):
         pago = api.calcular_estado(escenario())["pago"]
         self.assertIn("escribe las dos fechas", pago["texto"])
         pago = api.calcular_estado(escenario(fecha_viaje="20/12/2026", fecha_cancelacion="01/10/2026"))["pago"]
-        self.assertEqual((pago["texto"], pago["tono"]), ("Fecha de pago: 20/11/2026", "exito"))
+        self.assertEqual((pago["texto"], pago["tono"]), ("Fecha límite de pago: 20/11/2026", "exito"))
         pago = api.calcular_estado(escenario(fecha_viaje="20/12/2026", fecha_cancelacion="01/12/2026"))["pago"]
-        self.assertEqual((pago["texto"], pago["tono"]), ("Fecha de pago: 16/11/2026", "exito"))
+        self.assertEqual((pago["texto"], pago["tono"]), ("Fecha límite de pago: 16/11/2026", "exito"))
         self.assertEqual(pago["plazo"], "Tienes 2 meses y 15 días para pagar")
         pago = api.calcular_estado(escenario(no_reembolsable=True, fecha_viaje="20/12/2026"))["pago"]
         self.assertFalse(pago["visible"])

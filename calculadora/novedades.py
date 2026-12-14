@@ -22,7 +22,7 @@ NOVEDADES = {
             "Visacuotas: elige el banco y las cuotas; pasado el máximo se agrega el 5 % de recargo",
             "Modo claro y modo oscuro",
             "El monto para reservar suma boletos, seguro y entradas a eventos, y muestra qué incluye",
-            "La fecha de pago indica el tiempo que queda: verde, amarillo o rojo",
+            "La fecha límite de pago indica el tiempo que queda: verde, amarillo o rojo",
             "La ventana de Funciones trae capturas de cada apartado",
             "Cruceros extra: Crucero 1, 2, 3… cada uno con su nombre",
             "Botón «Generar mensaje» en el Presupuesto: los costos listos para mandar a Reservas",

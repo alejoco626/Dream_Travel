@@ -76,7 +76,7 @@ class PruebaRevisarFechas(unittest.TestCase):
         self.assertEqual(self.revisar("", "")["tono"], "neutro")
         self.assertEqual(self.revisar("20/12/2026", "")["tono"], "neutro")
         bien = self.revisar("20/03/2027", "10/01/2027")
-        self.assertEqual((bien["texto"], bien["tono"]), ("Fecha de pago: 20/02/2027", "exito"))
+        self.assertEqual((bien["texto"], bien["tono"]), ("Fecha límite de pago: 20/02/2027", "exito"))
         # el pago (15 días antes de la cancelación) ya pasó: se avisa que hay que pagar hoy
         tarde = self.revisar("10/12/2026", "30/11/2026")
         self.assertEqual(tarde["tono"], "peligro")

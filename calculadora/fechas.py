@@ -71,13 +71,13 @@ def revisar_fechas(texto_viaje, texto_cancelacion, hoy):
         }
     pago, _ = fecha_de_pago(viaje, cancelacion)
     tono, plazo = plazo_de_pago(pago, hoy)
-    return {"texto": f"Fecha de pago: {formato_fecha(pago)}", "tono": tono, "plazo": plazo, "campo": None}
+    return {"texto": f"Fecha límite de pago: {formato_fecha(pago)}", "tono": tono, "plazo": plazo, "campo": None}
 
 
 def plazo_de_pago(pago, hoy):
     """(tono, texto) según el tiempo que queda: verde con un mes o más, amarillo desde 15 días, rojo con menos."""
     if pago <= hoy:
-        return "peligro", "Hay que pagar hoy" if pago == hoy else "La fecha de pago ya pasó: hay que pagar hoy"
+        return "peligro", "Hay que pagar hoy" if pago == hoy else "La fecha límite de pago ya pasó: hay que pagar hoy"
     meses = 0
     while sumar_meses(hoy, meses + 1) <= pago:
         meses += 1
