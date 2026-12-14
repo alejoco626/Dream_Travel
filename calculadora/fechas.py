@@ -47,14 +47,14 @@ def revisar_fechas(texto_viaje, texto_cancelacion, hoy):
     campo (el campo con el error: "viaje" o "cancelacion") e incompleta (el error es
     solo que falta terminar de escribir).
     """
-    viaje, error = revisar_fecha(texto_viaje, "fecha de viaje", hoy)
+    viaje, error = revisar_fecha(texto_viaje, "fecha de inicio del viaje", hoy)
     if error:
         return {"texto": error, "tono": "error", "campo": "viaje", "incompleta": "incompleta" in error}
     cancelacion, error = revisar_fecha(texto_cancelacion, "fecha de cancelación del hotel", hoy)
     if error:
         return {"texto": error, "tono": "error", "campo": "cancelacion", "incompleta": "incompleta" in error}
     if viaje is not None and viaje < hoy:
-        return {"texto": "La fecha de viaje ya pasó.", "tono": "error", "campo": "viaje"}
+        return {"texto": "La fecha de inicio del viaje ya pasó.", "tono": "error", "campo": "viaje"}
     if viaje is None or cancelacion is None:
         return {"texto": "Obligatorio: escribe las dos fechas o marca «No reembolsable».", "tono": "neutro", "campo": None}
     if cancelacion > viaje:

@@ -375,7 +375,7 @@ def pago_pendiente(estado):
     if not str(estado.get("fecha_viaje") or "").strip():
         return {
             "campo": "viaje",
-            "mensaje": "Falta la fecha de viaje. Las condiciones de pago son obligatorias: escribe las fechas o marca «No reembolsable».",
+            "mensaje": "Falta la fecha de inicio del viaje. Las condiciones de pago son obligatorias: escribe las fechas o marca «No reembolsable».",
         }
     if not str(estado.get("fecha_cancelacion") or "").strip():
         return {
