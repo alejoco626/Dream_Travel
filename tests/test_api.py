@@ -98,6 +98,7 @@ class PruebaCalculo(unittest.TestCase):
     def test_reserva_suma_seguro_y_entradas(self):
         resultado = api.calcular_estado(escenario(personas={"ADULTOS": "2", "NIÑOS": "0", "INFANTES": "0"}))
         self.assertEqual(resultado["monto_reserva"], "$ 1,304.44")  # 1000/0.80 + 40/0.90 + 10/1.0
+        self.assertEqual(resultado["monto_reserva_q"], "Q 10,279.02")  # el mismo monto por el tipo de cambio
         self.assertEqual(
             resultado["servicios_reserva"],
             [

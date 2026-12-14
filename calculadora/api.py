@@ -485,6 +485,7 @@ def calcular_estado(estado):
         "activos": activos,
         "cantidades": cantidades,
         "monto_reserva": "—" if reserva is None else dinero(reserva),
+        "monto_reserva_q": "—" if reserva is None else formato_quetzales(reserva * TIPO_CAMBIO_GTQ),
         "servicios_reserva": [
             {"nombre": nombre, "monto": dinero(monto)}
             for nombre, monto in (servicios_de_reserva(servicios, activos, repartir) or [])

@@ -1341,6 +1341,7 @@
     if (mia !== secuencia || !resultado) return; // llegó otra respuesta más nueva
 
     if (resultado.monto_reserva !== undefined) poner($("#monto-reserva"), resultado.monto_reserva);
+    if (resultado.monto_reserva_q !== undefined) poner($("#monto-reserva-q"), resultado.monto_reserva_q);
     if (resultado.servicios_reserva) mostrarServiciosReserva(resultado.servicios_reserva);
     if (resultado.pago) mostrarPago(resultado.pago);
     $$(".fila-servicio .campo.invalido").forEach((campo) => campo.classList.remove("invalido"));
@@ -2768,7 +2769,7 @@
     const funciones = [
       ["i-mas", "Boletos, diseñadores y cruceros extra", "Con «Boleto extra», «Diseñador extra» y «Crucero extra» agregas todos los que necesites. Quedan agrupados con su conteo, cada uno con el mismo porcentaje que el principal, y puedes ponerles una descripción.", "servicios"],
       ["i-moneda", "Visacuotas", "Elige el banco y la cantidad de cuotas (con la escala o escribiéndola). Banco Industrial permite hasta 18 sin recargo y los demás bancos hasta 12; si pasas ese máximo se agrega un 5 % y se muestra la cuota mensual.", "visacuotas"],
-      ["i-calendario", "Monto para reservar y fecha límite de pago", "El monto suma los boletos, el seguro y las entradas a eventos, cada uno con su porcentaje, y a un lado ves qué servicios incluye. La fecha límite de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda.", "pago"],
+      ["i-calendario", "Monto para reservar y fecha límite de pago", "El monto suma los boletos, el seguro y las entradas a eventos, cada uno con su porcentaje, se ve en dólares y en quetzales, y a un lado ves qué servicios incluye. La fecha límite de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda.", "pago"],
       ["i-lista", "Detalles de pago", "Precio por persona, total en dólares y quetzales, y la cuota de visacuotas. Toca cualquier cifra para copiarla tal como se ve.", "presupuesto"],
       ["i-lista", "Presupuesto", "Costo y PVP de cada servicio, con lo que se cotizó en el Diseñador. Es de uso interno: no se envía al cliente. Siempre sale en la captura, aunque esté plegado.", "desglose"],
       ["i-mensaje", "Generar mensaje", "Arma el mensaje con el costo de cada servicio, el IMP y el total, listo para copiar y mandar a Reservas. Puedes editarlo antes de copiarlo.", "desglose"],

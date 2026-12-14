@@ -3191,6 +3191,11 @@ mark {
 .reserva .valor {
   font-size: 24px;
 }
+.reserva .valor-q {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--texto-secundario);
+}
 .reserva-incluye {
   list-style: none;
   width: min(100%, 320px);
