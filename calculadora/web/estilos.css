@@ -162,6 +162,17 @@ html.cambiando-tema *::after {
     stroke 200ms ease, box-shadow 200ms ease !important;
 }
 
+/* Fundido del tema: corto, y sin movimiento de la página */
+::view-transition-group(root) {
+  animation-duration: 180ms;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 180ms;
+  animation-timing-function: ease-out;
+  mix-blend-mode: normal;
+}
+
 * {
   box-sizing: border-box;
 }
@@ -3101,6 +3112,16 @@ mark {
 }
 :root[data-tema="oscuro"] .boton-banda .icono-sol {
   display: block;
+}
+.tema-animado .boton-banda .icono-sol,
+.tema-animado .boton-banda .icono-luna {
+  animation: girar-icono 220ms var(--curva);
+}
+@keyframes girar-icono {
+  from {
+    transform: rotate(-70deg) scale(0.6);
+    opacity: 0;
+  }
 }
 
 /* ---------------------------------------------------------------- condiciones de pago */

@@ -1449,11 +1449,20 @@
   // ---------------------------------------------------------------- tema
   function aplicarTema(tema, animar = true) {
     const raiz = document.documentElement;
-    if (animar) {
+    const poner = () => {
+      raiz.dataset.tema = tema;
+    };
+    if (animar) raiz.classList.add("tema-animado");
+    if (animar && document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      // Una sola foto del tema anterior que se funde con el nuevo: no recalcula cada elemento
+      document.startViewTransition(poner);
+    } else if (animar) {
       raiz.classList.add("cambiando-tema");
-      setTimeout(() => raiz.classList.remove("cambiando-tema"), 260);
+      poner();
+      setTimeout(() => raiz.classList.remove("cambiando-tema"), 200);
+    } else {
+      poner();
     }
-    raiz.dataset.tema = tema;
     try {
       localStorage.setItem("tema", tema);
     } catch (_) {
