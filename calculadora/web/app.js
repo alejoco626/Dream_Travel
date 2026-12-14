@@ -1283,8 +1283,6 @@
   function aplicarDescuento() {
     medirDescuento();
     $("#panel").classList.toggle("con-descuento", $("#con-descuento").checked);
-    const tabla = $(".tabla-desglose");
-    if (tabla) tabla.classList.toggle("con-descuento", $("#con-descuento").checked);
   }
 
   /** Ancho que necesita la columna "Con descuento" para mostrar las cifras completas. */
@@ -1651,15 +1649,8 @@
       return;
     }
     const tabla = crear("<table class=\"tabla-desglose\"><thead><tr></tr></thead><tbody></tbody></table>");
-    tabla.classList.toggle("con-descuento", $("#con-descuento").checked);
     const COLUMNAS = desglose.encabezados.length;
-    // Columnas de cifras: 0 costo neto total, 1 con descuento, 2 costo por persona, 3 y 4 el PVP.
-    const claseCifra = (columna) => (columna === 1 ? "col-descuento" : columna >= 3 ? "pvp" : "");
-    desglose.encabezados.forEach((titulo, columna) => {
-      const celda = texto(document.createElement("th"), titulo);
-      if (columna === 2) celda.className = "col-descuento";
-      $("thead tr", tabla).append(celda);
-    });
+    desglose.encabezados.forEach((titulo) => $("thead tr", tabla).append(texto(document.createElement("th"), titulo)));
     const cuerpo = $("tbody", tabla);
     const separador = () => crear(`<tr class="separador"><td colspan="${COLUMNAS}"></td></tr>`);
     desglose.grupos.forEach((grupo, indice) => {
@@ -1672,7 +1663,7 @@
         fila.append(texto(document.createElement("td"), renglon.concepto));
         renglon.valores.forEach((valor, columna) => {
           const celda = texto(document.createElement("td"), valor);
-          celda.className = claseCifra(columna);
+          celda.className = columna >= 2 ? "pvp" : "";
           fila.append(celda);
         });
         cuerpo.append(fila);
@@ -1680,11 +1671,7 @@
     });
     cuerpo.append(separador());
     const total = crear('<tr class="total"><td>TOTAL</td></tr>');
-    desglose.totales.forEach((valor, columna) => {
-      const celda = texto(document.createElement("td"), valor);
-      if (columna === 1) celda.className = "col-descuento";
-      total.append(celda);
-    });
+    desglose.totales.forEach((valor) => total.append(texto(document.createElement("td"), valor)));
     cuerpo.append(total);
     contenedor.append(tabla);
   }
@@ -2774,7 +2761,7 @@
       ["i-moneda", "Visacuotas", "Elige el banco y la cantidad de cuotas (con la escala o escribiéndola). Banco Industrial permite hasta 18 sin recargo y los demás bancos hasta 12; si pasas ese máximo se agrega un 5 % y se muestra la cuota mensual.", "visacuotas"],
       ["i-calendario", "Monto para reservar y fecha de pago", "El monto suma los boletos, el seguro y las entradas a eventos, cada uno con su porcentaje, y a un lado ves qué servicios incluye. La fecha de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda.", "pago"],
       ["i-lista", "Detalles de pago", "Precio por persona, total en dólares y quetzales, y la cuota de visacuotas. Toca cualquier cifra para copiarla tal como se ve.", "presupuesto"],
-      ["i-lista", "Presupuesto", "Costo y PVP de cada servicio, con lo que se cotizó en el Diseñador y la columna «Con descuento». Es de uso interno: no se envía al cliente. Siempre sale en la captura, aunque esté plegado.", "desglose"],
+      ["i-lista", "Presupuesto", "Costo y PVP de cada servicio, con lo que se cotizó en el Diseñador. Es de uso interno: no se envía al cliente. Siempre sale en la captura, aunque esté plegado.", "desglose"],
       ["i-mensaje", "Generar mensaje", "Arma el mensaje con el costo de cada servicio, el IMP y el total, listo para copiar y mandar a Reservas. Puedes editarlo antes de copiarlo.", "desglose"],
       ["i-guardar", "Guardar negociación", `Guarda el enlace de Bitrix24, el nombre de la negociación (opcional), el Total PVP y toda la configuración. ${atajo("Ctrl", "G")}`, "guardar"],
       ["i-intercambiar", "Otras herramientas", `La caja de abajo se despliega con un clic y tiene dos ayudas. La conversión pasa quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. El ajuste compara el precio por adulto que quieres ofrecer contra el actual. Ninguno cambia el presupuesto.`, "herramientas"],

@@ -70,16 +70,14 @@ class PruebaCalculo(unittest.TestCase):
             referencia["totales"],
         )
         desglose = resultado["desglose"]
-        sin_descuento = lambda cifras: cifras[:1] + cifras[2:]  # la columna «Con descuento» es nueva
         plano = list(desglose["encabezados"])
-        del plano[2]
         for grupo in desglose["grupos"]:
             plano.append(grupo["nombre"])
             for renglon in grupo["renglones"]:
                 plano.append(renglon["concepto"])
-                plano.extend(sin_descuento(renglon["valores"]))
+                plano.extend(renglon["valores"])
         plano.append("TOTAL")
-        plano.extend(sin_descuento(desglose["totales"]))
+        plano.extend(desglose["totales"])
         self.assertEqual(plano, referencia["desglose"])
 
     def test_redondeo(self):
@@ -602,12 +600,6 @@ class PruebaPresupuestoDetallado(unittest.TestCase):
     def test_los_cruceros_admiten_extras_pero_el_seguro_no(self):
         self.assertTrue(api.es_extra({"base": "CRUCEROS", "extra": True}))
         self.assertFalse(api.es_extra({"base": "SEGURO DE VIAJE", "extra": True}))
-
-    def test_columna_con_descuento_junto_al_costo_neto_total(self):
-        desglose = self.calcular([{"base": "BOLETOS NETOS", "montos": {"adultos": "840"}}])["desglose"]
-        self.assertEqual(desglose["encabezados"][1:3], ["Costo neto total", "Con descuento"])
-        self.assertEqual(desglose["grupos"][0]["renglones"][0]["valores"][:2], ["$ 840.00", "$ 800.00"])
-        self.assertEqual(desglose["totales"][:2], ["$ 840.00", "$ 800.00"])
 
     def test_mensaje_para_reservas(self):
         resultado = self.calcular(

@@ -1072,17 +1072,6 @@ div.copiable {
   height: 14px;
   color: var(--aviso-icono);
 }
-/* «Con descuento» solo se ve cuando el descuento del 5% está activo. */
-.tabla-desglose .col-descuento {
-  display: none;
-}
-.tabla-desglose.con-descuento .col-descuento {
-  display: table-cell;
-  animation: aparecer var(--normal) ease;
-}
-.tabla-desglose td.col-descuento {
-  color: var(--texto-secundario);
-}
 #bloque-desglose:not(.cerrado) {
   margin-top: 8px;
 }

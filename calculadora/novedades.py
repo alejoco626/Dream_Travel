@@ -33,7 +33,7 @@ NOVEDADES = {
             "Las capturas de pantalla salen con mucha más resolución y el archivo pesa menos",
             "«Nombre de referencia» ahora es «Nombre de la negociación»",
             "Más palabras para encontrar cada servicio en el buscador",
-            "El Desglose ahora es «Presupuesto», con aviso de no enviar al cliente y columna «Con descuento»",
+            "El Desglose ahora es «Presupuesto», con aviso de no enviar al cliente",
             "El Diseñador muestra en el Presupuesto lo que se cotizó (Hotel, Tours…) y suma Alquiler de vehículos",
         ],
     },

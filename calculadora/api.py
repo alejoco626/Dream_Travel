@@ -88,7 +88,6 @@ TAMANO_MAXIMO_CAPTURA = 40 * 1024 * 1024  # base64 de la captura; más que esto 
 ENCABEZADOS_DESGLOSE = (
     "Concepto",
     "Costo neto total",
-    "Con descuento",
     "Costo neto por persona",
     "PVP total",
     "PVP por persona",
@@ -442,12 +441,6 @@ def texto_mensaje(lineas):
     )
 
 
-def valores_con_descuento(valores):
-    """Las cuatro cifras de un renglón con el costo neto con descuento (entre 1.05) junto al costo neto total."""
-    costo, *resto = valores
-    return [dinero(costo), dinero(costo / DIVISOR_DESCUENTO_EFECTIVO), *(dinero(v) for v in resto)]
-
-
 def filas_desglose(presupuesto):
     grupos = []
     for nombre, renglones in presupuesto.servicios:
@@ -460,7 +453,7 @@ def filas_desglose(presupuesto):
                 "renglones": [
                     {
                         "concepto": f"{NOMBRES_TIPO[r.tipo]} ({r.cantidad})",
-                        "valores": valores_con_descuento(r.valores),
+                        "valores": [dinero(v) for v in r.valores],
                     }
                     for r in con_monto
                 ],
@@ -469,7 +462,7 @@ def filas_desglose(presupuesto):
     return {
         "encabezados": list(ENCABEZADOS_DESGLOSE),
         "grupos": grupos,
-        "totales": valores_con_descuento(presupuesto.totales_columnas) if grupos else [],
+        "totales": [dinero(v) for v in presupuesto.totales_columnas] if grupos else [],
     }
 
 
