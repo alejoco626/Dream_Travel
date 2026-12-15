@@ -21,7 +21,7 @@
   const TIPO_DE_CLAVE = { adultos_ninos: "NIÑOS", adultos_ninos_infantes: "INFANTES" };
   const CLASE_COLUMNA = { adultos: "col-adultos", adultos_ninos: "col-ninos", adultos_ninos_infantes: "col-infantes" };
   const NOMBRE_SINGULAR = { ADULTOS: "Adulto", "NIÑOS": "Niño", INFANTES: "Infante" };
-  const NOTA_NORMAL = "Monto total de cada grupo · Diseñador: precio por persona";
+  const NOTA_NORMAL = "Monto total de cada grupo · Por persona: Diseñador, entradas y seguro de entradas";
   const RETARDO_CALCULO_MS = 120;
   const RETARDO_BUSQUEDA_MS = 220; // espera a que termines de escribir antes de buscar
   const RETARDO_HUNDIR_MS = 230; // lo que dura la animación al elegir una opción
@@ -795,7 +795,7 @@
     texto(
       $("#nota-servicios"),
       encendido
-        ? `Total del grupo (Diseñador: por persona) · Se reparte: adulto ${pesos.ADULTOS} · niño ${pesos["NIÑOS"]} · infante ${pesos.INFANTES}`
+        ? `Total del grupo (por persona en Diseñador, entradas y seguro de entradas) · Se reparte: adulto ${pesos.ADULTOS} · niño ${pesos["NIÑOS"]} · infante ${pesos.INFANTES}`
         : NOTA_NORMAL
     );
   }

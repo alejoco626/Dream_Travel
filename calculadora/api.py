@@ -295,30 +295,35 @@ def clave_columna_grupo(activos):
     return CLAVE_ADULTOS
 
 
-def servicios_de_reserva(servicios, activos, repartir=False):
+def servicios_de_reserva(servicios, activos, repartir=False, cantidades=None):
     """Lo que se paga al reservar: boletos (con sus extras), seguro y entradas a eventos.
 
     Cada servicio es el monto de su columna de grupo (o el total, al repartir) dividido entre
-    su proporción de costo. Devuelve [(nombre, monto)] solo con los que tienen monto, o None
+    su proporción de costo. Si el servicio se escribe por persona, se multiplica por las personas del
+    grupo (hace falta `cantidades`). Devuelve [(nombre, monto)] solo con los que tienen monto, o None
     si algún monto no es válido.
     """
     clave = CLAVE_TOTAL if repartir else clave_columna_grupo(activos)
     incluidos = (SERVICIO_BOLETOS,) + SERVICIOS_PAGO_INMEDIATO
     montos = {base: 0.0 for base in incluidos}
+    personas = sum((cantidades or {}).get(tipo, 0) for tipo in activos) if cantidades else 1
     for servicio in servicios:
         base = servicio.get("base")
         if base not in montos:
             continue
         try:
-            montos[base] += leer_monto(str((servicio.get("montos") or {}).get(clave, ""))) / PROPORCION_COSTO[base]
+            monto = leer_monto(str((servicio.get("montos") or {}).get(clave, "")))
+            if MODO_CAPTURA.get(base) == MODO_PERSONA:
+                monto *= personas
+            montos[base] += monto / PROPORCION_COSTO[base]
         except ValueError:
             return None
     return [(NOMBRES_SERVICIO[base], monto) for base, monto in montos.items() if monto > 0]
 
 
-def monto_para_reservar(servicios, activos, repartir=False):
+def monto_para_reservar(servicios, activos, repartir=False, cantidades=None):
     """Suma de lo que se paga al reservar; None si algún monto no es válido."""
-    incluidos = servicios_de_reserva(servicios, activos, repartir)
+    incluidos = servicios_de_reserva(servicios, activos, repartir, cantidades)
     if incluidos is None:
         return None
     return sum(monto for _, monto in incluidos)
@@ -479,7 +484,7 @@ def calcular_estado(estado):
     redondear = bool(estado.get("redondear", True))
     repartir = bool(estado.get("repartir", False))
 
-    reserva = monto_para_reservar(servicios, activos, repartir)
+    reserva = monto_para_reservar(servicios, activos, repartir, cantidades)
     resultado = {
         "ok": True,
         "activos": activos,
@@ -488,7 +493,7 @@ def calcular_estado(estado):
         "monto_reserva_q": "—" if reserva is None else formato_quetzales(reserva * TIPO_CAMBIO_GTQ),
         "servicios_reserva": [
             {"nombre": nombre, "monto": dinero(monto)}
-            for nombre, monto in (servicios_de_reserva(servicios, activos, repartir) or [])
+            for nombre, monto in (servicios_de_reserva(servicios, activos, repartir, cantidades) or [])
         ],
         "pago": resultado_pago(estado),
     }

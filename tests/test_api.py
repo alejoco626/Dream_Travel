@@ -41,7 +41,7 @@ def escenario(**cambios):
             servicio("DISEÑADOR", 100, 90, 80),
             servicio("CRUCEROS", 800, 1100, 1150),
             servicio("SEGURO DE VIAJE", 40, 60, 70),
-            servicio("ENTRADAS EVENTOS", 10, 15, 16),
+            servicio("ENTRADAS EVENTOS", 5, 5, 4),  # por persona: 10, 15 y 16 en total
             servicio("MISCELANEOS", 80, 120, 130, "Asientos", {"NIÑOS": True, "INFANTES": True}),
             servicio("MISCELANEOS", 0, 0, 0, "Misceláneos"),
         ],
@@ -56,8 +56,14 @@ def escenario(**cambios):
 
 
 class PruebaCalculo(unittest.TestCase):
+    def test_entradas_se_escriben_por_persona(self):
+        for base in ("ENTRADAS EVENTOS", "SEGURO DE ENTRADAS"):
+            resultado = api.calcular_estado(escenario(servicios=[servicio(base, 10, 10, 10)]))
+            costos = [r["valores"][0] for r in resultado["desglose"]["grupos"][0]["renglones"]]
+            self.assertEqual(costos, ["$ 20.00", "$ 10.00", "$ 10.00"], base)  # 10 por cada una de las 4 personas
+
     def test_seguro_de_entradas_no_agrega_porcentaje(self):
-        resultado = api.calcular_estado(escenario(servicios=[servicio("SEGURO DE ENTRADAS", 100, 150, 160)]))
+        resultado = api.calcular_estado(escenario(servicios=[servicio("SEGURO DE ENTRADAS", 50, 50, 40)]))
         grupo = resultado["desglose"]["grupos"][0]
         self.assertEqual(grupo["nombre"], "Seguro de entradas")
         for renglon in grupo["renglones"]:
@@ -116,6 +122,15 @@ class PruebaCalculo(unittest.TestCase):
                 {"nombre": "Entradas eventos", "monto": "$ 10.00"},
             ],
         )
+
+    def test_reserva_multiplica_las_entradas_por_persona(self):
+        # 10 por persona x 4 personas = 40 de entradas; el seguro de viaje sigue siendo total (36 / 0.90 = 40)
+        estado = escenario(servicios=[servicio("ENTRADAS EVENTOS", 10, 10, 10), servicio("SEGURO DE VIAJE", 0, 0, 36)])
+        resultado = api.calcular_estado(estado)
+        self.assertEqual(resultado["servicios_reserva"], [
+            {"nombre": "Seguro de viaje", "monto": "$ 40.00"},
+            {"nombre": "Entradas eventos", "monto": "$ 40.00"},
+        ])
 
     def test_reserva_omite_lo_que_no_tiene_monto(self):
         servicios = [servicio("BOLETOS NETOS", 800, 800, 800), servicio("SEGURO DE VIAJE", 0, 0, 0)]

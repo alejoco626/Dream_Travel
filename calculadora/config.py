@@ -46,7 +46,11 @@ PROPORCION_COSTO = {
 # "persona": el monto escrito es el precio por persona y se multiplica por el grupo.
 MODO_TOTAL = "total"
 MODO_PERSONA = "persona"
-MODO_CAPTURA = {"DISEÑADOR": MODO_PERSONA}
+MODO_CAPTURA = {
+    "DISEÑADOR": MODO_PERSONA,
+    "ENTRADAS EVENTOS": MODO_PERSONA,
+    "SEGURO DE ENTRADAS": MODO_PERSONA,
+}
 # "reparto": con el interruptor "Repartir monto" se escribe un solo total por servicio
 # y se reparte según el peso de cada persona (ver PESOS_REPARTO).
 MODO_REPARTO = "reparto"
@@ -140,10 +144,10 @@ DESCRIPCION_SERVICIO = {
     "Con «Crucero extra» se agregan más (Crucero 1, 2, 3…) y a cada uno se le escribe su nombre.",
     "OPERADOR DIRECTO / JACKELINE": "Servicios que se contratan directamente con el operador. "
     "Se captura como los demás servicios: el total de cada grupo.",
-    "ENTRADAS EVENTOS": "Entradas a eventos y espectáculos. Se captura como los demás servicios: el total de cada grupo. "
+    "ENTRADAS EVENTOS": "Entradas a eventos y espectáculos. Se escribe el precio por persona y se multiplica por las personas de cada grupo. "
     "Se pagan al reservar: su valor se suma al monto para reservar.",
-    "SEGURO DE ENTRADAS": "Seguro que cubre las entradas a eventos (cancelación o reembolso). Se captura como los demás servicios: "
-    "el total de cada grupo. No lleva porcentaje agregado: el precio es igual al costo.",
+    "SEGURO DE ENTRADAS": "Seguro que cubre las entradas a eventos (cancelación o reembolso). Se escribe el precio por persona "
+    "y se multiplica por las personas de cada grupo. No lleva porcentaje agregado: el precio es igual al costo.",
     "SEGURO DE VIAJE": "Seguro de viaje o asistencia al viajero. Se captura como los demás servicios: el total de cada grupo. "
     "Se paga al reservar: su valor se suma al monto para reservar.",
     "TRASLADOS / SUPERVISOR": "Traslados (aeropuerto, hotel, ciudad) y servicio de supervisor. "
