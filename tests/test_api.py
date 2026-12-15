@@ -56,6 +56,15 @@ def escenario(**cambios):
 
 
 class PruebaCalculo(unittest.TestCase):
+    def test_seguro_de_entradas_no_agrega_porcentaje(self):
+        resultado = api.calcular_estado(escenario(servicios=[servicio("SEGURO DE ENTRADAS", 100, 150, 160)]))
+        grupo = resultado["desglose"]["grupos"][0]
+        self.assertEqual(grupo["nombre"], "Seguro de entradas")
+        for renglon in grupo["renglones"]:
+            self.assertEqual(renglon["valores"][0], renglon["valores"][2])  # el PVP es igual al costo
+        self.assertEqual(resultado["desglose"]["totales"][2], "$ 160.00")
+        self.assertTrue(resultado["mensaje"].startswith("SEGURO DE ENTRADAS"))
+
     def test_resultados_iguales_a_la_version_anterior(self):
         with open(REFERENCIA, encoding="utf-8") as archivo:
             referencia = json.load(archivo)

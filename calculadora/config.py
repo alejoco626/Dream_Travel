@@ -33,6 +33,7 @@ PROPORCION_COSTO = {
     "CRUCEROS": 0.80,
     "OPERADOR DIRECTO / JACKELINE": 0.90,
     "ENTRADAS EVENTOS": 1.0,
+    "SEGURO DE ENTRADAS": 1.0,  # sin porcentaje agregado: el precio es igual al costo
     "SEGURO DE VIAJE": 0.90,
     "TRASLADOS / SUPERVISOR": 0.90,
     "VISADOS O PERMISOS": 0.80,
@@ -59,6 +60,7 @@ SERVICIOS_OPCIONALES = (
     "CRUCEROS",
     "OPERADOR DIRECTO / JACKELINE",
     "ENTRADAS EVENTOS",
+    "SEGURO DE ENTRADAS",
     "SEGURO DE VIAJE",
     "TRASLADOS / SUPERVISOR",
     "VISADOS O PERMISOS",
@@ -77,6 +79,7 @@ NOMBRES_SERVICIO = {
     "CRUCEROS": "Cruceros",
     "OPERADOR DIRECTO / JACKELINE": "Operador directo / Jackeline",
     "ENTRADAS EVENTOS": "Entradas eventos",
+    "SEGURO DE ENTRADAS": "Seguro de entradas",
     "SEGURO DE VIAJE": "Seguro de viaje",
     "TRASLADOS / SUPERVISOR": "Traslados / Supervisor",
     "VISADOS O PERMISOS": "Visados o permisos",
@@ -139,6 +142,8 @@ DESCRIPCION_SERVICIO = {
     "Se captura como los demás servicios: el total de cada grupo.",
     "ENTRADAS EVENTOS": "Entradas a eventos y espectáculos. Se captura como los demás servicios: el total de cada grupo. "
     "Se pagan al reservar: su valor se suma al monto para reservar.",
+    "SEGURO DE ENTRADAS": "Seguro que cubre las entradas a eventos (cancelación o reembolso). Se captura como los demás servicios: "
+    "el total de cada grupo. No lleva porcentaje agregado: el precio es igual al costo.",
     "SEGURO DE VIAJE": "Seguro de viaje o asistencia al viajero. Se captura como los demás servicios: el total de cada grupo. "
     "Se paga al reservar: su valor se suma al monto para reservar.",
     "TRASLADOS / SUPERVISOR": "Traslados (aeropuerto, hotel, ciudad) y servicio de supervisor. "
@@ -171,6 +176,9 @@ REFERENCIAS_SERVICIO = {
     "ENTRADAS EVENTOS": (
         "entrada", "entradas", "evento", "concierto", "show", "espectaculo", "ticket", "boleto evento",
         "teatro", "parque", "partido", "festival", "pago inmediato",
+    ),
+    "SEGURO DE ENTRADAS": (
+        "seguro", "entradas", "evento", "concierto", "cancelacion", "reembolso", "cobertura", "poliza", "show",
     ),
     "SEGURO DE VIAJE": (
         "seguro", "asistencia", "poliza", "cobertura", "medico", "salud", "emergencia", "assist card",
