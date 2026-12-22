@@ -3,6 +3,8 @@
 import calendar
 from datetime import date, timedelta
 
+from .config import CRUCEROS_MESES_ANTICIPO
+
 FORMATO = "%d/%m/%Y"
 DIAS_ANTES_DE_CANCELACION = 15
 ANIOS_MAXIMOS_A_FUTURO = 3  # una fecha más lejana casi seguro tiene el año mal escrito
@@ -72,6 +74,51 @@ def revisar_fechas(texto_viaje, texto_cancelacion, hoy):
     pago, _ = fecha_de_pago(viaje, cancelacion)
     tono, plazo = plazo_de_pago(pago, hoy)
     return {"texto": f"Fecha límite de pago: {formato_fecha(pago)}", "tono": tono, "plazo": plazo, "campo": None}
+
+
+def crucero_con_anticipo(fecha_viaje, hoy):
+    """True si faltan CRUCEROS_MESES_ANTICIPO meses o más para el viaje (se reserva con un porcentaje).
+    Sin fecha de viaje se asume que sí."""
+    if fecha_viaje is None or hoy is None:
+        return True
+    return fecha_viaje >= sumar_meses(hoy, CRUCEROS_MESES_ANTICIPO)
+
+
+def revisar_crucero(texto_cancelacion, texto_viaje, hoy):
+    """Fecha límite de pago del crucero.
+
+    Con anticipo (2 meses o más para el viaje) el resto se paga 2 meses antes de la cancelación del
+    crucero; si falta menos para el viaje, se paga completo al reservar. Mismo formato de respuesta
+    que revisar_fechas; el campo de un error es "cancelacion_crucero".
+    """
+    cancelacion, error = revisar_fecha(texto_cancelacion, "fecha de cancelación del crucero", hoy)
+    if error:
+        return {"texto": error, "tono": "error", "campo": "cancelacion_crucero", "incompleta": "incompleta" in error}
+    if cancelacion is None:
+        return {"texto": "Obligatorio: escribe la fecha de cancelación del crucero.", "tono": "neutro", "campo": None}
+    if cancelacion < hoy:
+        return {
+            "texto": "La fecha de cancelación del crucero ya pasó: ya no es reembolsable.",
+            "tono": "error",
+            "campo": "cancelacion_crucero",
+        }
+    viaje, _ = revisar_fecha(texto_viaje, "fecha de inicio del viaje", hoy)
+    if viaje is not None and cancelacion > viaje:
+        return {
+            "texto": "La cancelación del crucero no puede ser después del viaje.",
+            "tono": "error",
+            "campo": "cancelacion_crucero",
+        }
+    if not crucero_con_anticipo(viaje, hoy):
+        return {"texto": "Crucero: se paga completo al reservar", "tono": "alerta", "plazo": "Faltan menos de 2 meses para el viaje", "campo": None}
+    pago = restar_meses(cancelacion, CRUCEROS_MESES_ANTICIPO)
+    tono, plazo = plazo_de_pago(pago, hoy)
+    return {
+        "texto": f"Fecha límite de pago del crucero: {formato_fecha(pago)}",
+        "tono": tono,
+        "plazo": plazo,
+        "campo": None,
+    }
 
 
 def plazo_de_pago(pago, hoy):

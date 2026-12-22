@@ -21,7 +21,8 @@ NOVEDADES = {
         "nuevo": [
             "Servicio nuevo: Seguro de entradas, sin porcentaje agregado",
             "El monto para reservar también se ve en quetzales",
-            "El monto para reservar suma el seguro de entradas y los cruceros: el 25 % si faltan 2 meses o más para el viaje, completo si falta menos",
+            "El monto para reservar suma el seguro de entradas y los cruceros: el 20 % si faltan 2 meses o más para el viaje, completo si falta menos",
+            "Casilla para la fecha de cancelación del crucero, con su fecha límite de pago",
         ],
         "cambios": [
             "Entradas eventos y Seguro de entradas se escriben por persona",

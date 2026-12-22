@@ -1323,6 +1323,7 @@
       no_reembolsable: $("#no-reembolsable").checked,
       fecha_viaje: $("#fecha-viaje").value,
       fecha_cancelacion: $("#fecha-cancelacion").value,
+      fecha_cancelacion_crucero: $("#fecha-cancelacion-crucero").value,
       ajuste_nuevo: $("#ajuste-nuevo").value,
       visacuotas: leerVisacuotas(),
     };
@@ -1343,7 +1344,10 @@
     if (resultado.monto_reserva !== undefined) poner($("#monto-reserva"), resultado.monto_reserva);
     if (resultado.monto_reserva_q !== undefined) poner($("#monto-reserva-q"), resultado.monto_reserva_q);
     if (resultado.servicios_reserva) mostrarServiciosReserva(resultado.servicios_reserva);
-    if (resultado.pago) mostrarPago(resultado.pago);
+    if (resultado.pago) {
+      mostrarPago(resultado.pago);
+      mostrarPagoCrucero(resultado.pago);
+    }
     $$(".fila-servicio .campo.invalido").forEach((campo) => campo.classList.remove("invalido"));
 
     if (!resultado.ok) {
@@ -1371,12 +1375,15 @@
   }
 
   function señalarPago(pendiente) {
-    const campo = pendiente.campo === "cancelacion" ? $("#fecha-cancelacion") : $("#fecha-viaje");
+    const campo = {
+      cancelacion: $("#fecha-cancelacion"),
+      cancelacion_crucero: $("#fecha-cancelacion-crucero"),
+    }[pendiente.campo] || $("#fecha-viaje");
     campo.classList.remove("falta");
     void campo.offsetWidth; // reinicia la animación
     campo.classList.add("falta");
     $("#t-pago").scrollIntoView({ behavior: "smooth", block: "center" });
-    const aviso = $("#aviso-pago");
+    const aviso = $(pendiente.campo === "cancelacion_crucero" ? "#aviso-crucero" : "#aviso-pago");
     aviso.className = "aviso-pago error";
     ponerAvisoPago(aviso, pendiente.mensaje);
     avisar(pendiente.mensaje, "error", 4200);
@@ -1400,6 +1407,27 @@
     }
     aviso.className = `aviso-pago ${pago.tono}`;
     ponerAvisoPago(aviso, pago.texto, pago.plazo);
+  }
+
+  /** La casilla del crucero solo aparece si hay un servicio Cruceros y no es «No reembolsable». */
+  function mostrarPagoCrucero(pago) {
+    const crucero = pago.crucero || { visible: false };
+    const visible = Boolean(pago.visible && crucero.visible);
+    const bloque = $("#bloque-crucero");
+    bloque.classList.toggle("cerrado", !visible);
+    bloque.inert = !visible; // cerrado, su campo no recibe el foco con Tab
+    const campo = $("#fecha-cancelacion-crucero");
+    const escribiendo = Boolean(crucero.incompleta) && document.activeElement === campo;
+    campo.classList.toggle("invalido", visible && !escribiendo && crucero.campo === "cancelacion_crucero");
+    if (!visible) return;
+    const aviso = $("#aviso-crucero");
+    if (escribiendo) {
+      aviso.className = "aviso-pago neutro";
+      ponerAvisoPago(aviso, "Escribe la fecha completa: dd/mm/aaaa.");
+      return;
+    }
+    aviso.className = `aviso-pago ${crucero.tono}`;
+    ponerAvisoPago(aviso, crucero.texto, crucero.plazo);
   }
 
   /** Fecha límite de pago arriba y, en letra pequeña, el tiempo que queda para pagar. */
@@ -1774,6 +1802,7 @@
     $("#no-reembolsable").checked = false;
     $("#fecha-viaje").value = "";
     $("#fecha-cancelacion").value = "";
+    $("#fecha-cancelacion-crucero").value = "";
     $("#ajuste-nuevo").value = "";
     cargarVisacuotas(null);
     $("#convertir-q").value = "";
@@ -2280,6 +2309,7 @@
     $("#no-reembolsable").checked = Boolean(estado.no_reembolsable);
     $("#fecha-viaje").value = estado.fecha_viaje || "";
     $("#fecha-cancelacion").value = estado.fecha_cancelacion || "";
+    $("#fecha-cancelacion-crucero").value = estado.fecha_cancelacion_crucero || "";
     $("#ajuste-nuevo").value = estado.ajuste_nuevo || "";
     cargarVisacuotas(estado.visacuotas);
     actualizarColumnas();
@@ -2769,7 +2799,7 @@
     const funciones = [
       ["i-mas", "Boletos, diseñadores y cruceros extra", "Con «Boleto extra», «Diseñador extra» y «Crucero extra» agregas todos los que necesites. Quedan agrupados con su conteo, cada uno con el mismo porcentaje que el principal, y puedes ponerles una descripción.", "servicios"],
       ["i-moneda", "Visacuotas", "Elige el banco y la cantidad de cuotas (con la escala o escribiéndola). Banco Industrial permite hasta 18 sin recargo y los demás bancos hasta 12; si pasas ese máximo se agrega un 5 % y se muestra la cuota mensual.", "visacuotas"],
-      ["i-calendario", "Monto para reservar y fecha límite de pago", "El monto suma los boletos, los seguros, las entradas a eventos y los cruceros (el 25 % si faltan 2 meses o más para el viaje; si falta menos, completos), cada uno con su porcentaje, se ve en dólares y en quetzales, y a un lado ves qué servicios incluye. La fecha límite de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda.", "pago"],
+      ["i-calendario", "Monto para reservar y fecha límite de pago", "El monto suma los boletos, los seguros, las entradas a eventos y los cruceros (el 20 % si faltan 2 meses o más para el viaje; si falta menos, completos), cada uno con su porcentaje, se ve en dólares y en quetzales, y a un lado ves qué servicios incluye. La fecha límite de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda. Con un crucero aparece su fecha de cancelación y su propia fecha límite de pago (2 meses antes de esa cancelación).", "pago"],
       ["i-lista", "Detalles de pago", "Precio por persona, total en dólares y quetzales, y la cuota de visacuotas. Toca cualquier cifra para copiarla tal como se ve.", "presupuesto"],
       ["i-lista", "Presupuesto", "Costo y PVP de cada servicio, con lo que se cotizó en el Diseñador. Es de uso interno: no se envía al cliente. Siempre sale en la captura, aunque esté plegado.", "desglose"],
       ["i-mensaje", "Generar mensaje", "Arma el mensaje con el costo de cada servicio, el IMP y el total, listo para copiar y mandar a Reservas. Puedes editarlo antes de copiarlo.", "desglose"],
@@ -2968,7 +2998,7 @@
       calcular(false);
     });
 
-    ["fecha-viaje", "fecha-cancelacion"].forEach((id) => {
+    ["fecha-viaje", "fecha-cancelacion", "fecha-cancelacion-crucero"].forEach((id) => {
       const entrada = $(`#${id}`);
       entrada.addEventListener("input", () => {
         const nuevo = conDiagonales(entrada.value);

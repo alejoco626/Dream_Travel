@@ -12,6 +12,7 @@ from calculadora.fechas import (  # noqa: E402
     leer_fecha,
     plazo_de_pago,
     restar_meses,
+    revisar_crucero,
 )
 
 
@@ -103,6 +104,35 @@ class PruebaPlazoDePago(unittest.TestCase):
         self.assertEqual(self.plazo(date(2026, 9, 2)), ("peligro", "Tienes 1 día para pagar"))
         self.assertEqual(self.plazo(date(2026, 9, 1))[0], "peligro")
         self.assertEqual(self.plazo(date(2026, 8, 20))[0], "peligro")
+
+
+
+class PruebaCrucero(unittest.TestCase):
+    hoy = date(2026, 12, 22)
+
+    def test_con_anticipo_el_resto_se_paga_dos_meses_antes_de_la_cancelacion(self):
+        r = revisar_crucero("01/06/2027", "15/07/2027", self.hoy)
+        self.assertEqual(r["texto"], "Fecha límite de pago del crucero: 01/04/2027")
+        self.assertEqual(r["tono"], "exito")
+
+    def test_con_menos_de_dos_meses_para_el_viaje_se_paga_completo(self):
+        r = revisar_crucero("05/01/2027", "10/01/2027", self.hoy)
+        self.assertEqual(r["texto"], "Crucero: se paga completo al reservar")
+
+    def test_justo_dos_meses_cuenta_como_anticipo(self):
+        self.assertIn("Fecha límite", revisar_crucero("01/02/2027", "22/02/2027", self.hoy)["texto"])
+        self.assertIn("completo", revisar_crucero("01/02/2027", "21/02/2027", self.hoy)["texto"])
+
+    def test_errores_de_la_fecha_del_crucero(self):
+        self.assertTrue(revisar_crucero("20/12/2026", "15/07/2027", self.hoy)["texto"].endswith("ya no es reembolsable."))
+        self.assertIn("después del viaje", revisar_crucero("01/08/2027", "15/07/2027", self.hoy)["texto"])
+        r = revisar_crucero("01/06", "15/07/2027", self.hoy)
+        self.assertEqual((r["tono"], r["campo"], r["incompleta"]), ("error", "cancelacion_crucero", True))
+        self.assertEqual(revisar_crucero("", "15/07/2027", self.hoy)["tono"], "neutro")
+
+    def test_si_ya_pasaron_los_dos_meses_de_la_cancelacion_hay_que_pagar_hoy(self):
+        r = revisar_crucero("01/02/2027", "15/07/2027", self.hoy)  # el límite sería el 01/12/2026
+        self.assertEqual((r["tono"], r["plazo"].startswith("La fecha límite")), ("peligro", True))
 
 
 if __name__ == "__main__":

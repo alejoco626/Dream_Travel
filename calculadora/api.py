@@ -298,10 +298,7 @@ def clave_columna_grupo(activos):
 
 
 def cruceros_con_anticipo(fecha_viaje, hoy_):
-    """True si faltan CRUCEROS_MESES_ANTICIPO meses o más para el viaje. Sin fecha se asume que sí."""
-    if fecha_viaje is None or hoy_ is None:
-        return True
-    return fecha_viaje >= fechas.sumar_meses(hoy_, CRUCEROS_MESES_ANTICIPO)
+    return fechas.crucero_con_anticipo(fecha_viaje, hoy_)
 
 
 def servicios_de_reserva(servicios, activos, repartir=False, cantidades=None, fecha_viaje=None, hoy_=None):
@@ -309,7 +306,7 @@ def servicios_de_reserva(servicios, activos, repartir=False, cantidades=None, fe
 
     Cada servicio es el monto de su columna de grupo (o el total, al repartir) dividido entre
     su proporción de costo. Si el servicio se escribe por persona, se multiplica por las personas del
-    grupo (hace falta `cantidades`). Los cruceros van al 25 % de su precio si faltan 2 meses o más
+    grupo (hace falta `cantidades`). Los cruceros van al 20 % de su precio si faltan 2 meses o más
     para el viaje y completos si falta menos. Devuelve [(nombre, monto)] solo con los que tienen
     monto, o None si algún monto no es válido.
     """
@@ -384,13 +381,24 @@ def hoy():
     return date.today()
 
 
+def hay_crucero(servicios):
+    return any(isinstance(s, dict) and s.get("base") == SERVICIO_CRUCEROS for s in (servicios or []))
+
+
 def resultado_pago(estado):
     if estado.get("no_reembolsable"):
-        return {"visible": False, "texto": "", "tono": "neutro", "campo": None}
+        return {"visible": False, "texto": "", "tono": "neutro", "campo": None, "crucero": {"visible": False}}
     resultado = fechas.revisar_fechas(
         str(estado.get("fecha_viaje") or ""), str(estado.get("fecha_cancelacion") or ""), hoy()
     )
     resultado["visible"] = True
+    resultado["crucero"] = {"visible": hay_crucero(estado.get("servicios"))}
+    if resultado["crucero"]["visible"]:
+        resultado["crucero"].update(
+            fechas.revisar_crucero(
+                str(estado.get("fecha_cancelacion_crucero") or ""), str(estado.get("fecha_viaje") or ""), hoy()
+            )
+        )
     return resultado
 
 
@@ -413,6 +421,15 @@ def pago_pendiente(estado):
     resultado = resultado_pago(estado)
     if resultado["tono"] == "error":
         return {"campo": resultado.get("campo"), "mensaje": resultado["texto"]}
+    crucero = resultado["crucero"]
+    if crucero["visible"]:
+        if not str(estado.get("fecha_cancelacion_crucero") or "").strip():
+            return {
+                "campo": "cancelacion_crucero",
+                "mensaje": "Falta la fecha de cancelación del crucero. Las condiciones de pago son obligatorias: escríbela o marca «No reembolsable».",
+            }
+        if crucero["tono"] == "error":
+            return {"campo": "cancelacion_crucero", "mensaje": crucero["texto"]}
     return None
 
 
@@ -716,7 +733,7 @@ def convertir_quetzales(texto):
 # ---------------------------------------------------------------- historial
 CLAVES_ESTADO = (
     "personas", "servicios", "redondear", "repartir", "no_reembolsable",
-    "fecha_viaje", "fecha_cancelacion", "ajuste_nuevo", "con_descuento", "visacuotas",
+    "fecha_viaje", "fecha_cancelacion", "fecha_cancelacion_crucero", "ajuste_nuevo", "con_descuento", "visacuotas",
 )
 
 

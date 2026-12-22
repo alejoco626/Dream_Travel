@@ -168,6 +168,22 @@
                     </div>
                   </div>
                   <div class="aviso-pago neutro" id="aviso-pago">Obligatorio: escribe las dos fechas o marca «No reembolsable».</div>
+                  <div class="plegable cerrado" id="bloque-crucero" inert>
+                    <div class="interior">
+                      <div class="fechas">
+                        <div class="fecha-campo">
+                          <label for="fecha-cancelacion-crucero">Fecha de cancelación del crucero <span class="obligatorio" aria-hidden="true">*</span></label>
+                          <div class="grupo">
+                            <input class="campo" id="fecha-cancelacion-crucero" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="off" />
+                            <button class="boton-icono" type="button" data-calendario="fecha-cancelacion-crucero" data-ayuda="Elegir en el calendario">
+                              <svg class="icono"><use href="#i-calendario" /></svg>
+                            </button>
+                          </div>
+                        </div>
+                      </div>
+                      <div class="aviso-pago neutro" id="aviso-crucero"></div>
+                    </div>
+                  </div>
                 </div>
               </div>
               </div>

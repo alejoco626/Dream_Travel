@@ -112,16 +112,16 @@ class PruebaCalculo(unittest.TestCase):
 
     def test_reserva_suma_seguro_y_entradas(self):
         resultado = api.calcular_estado(escenario(personas={"ADULTOS": "2", "NIÑOS": "0", "INFANTES": "0"}))
-        # 1000/0.80 + 40/0.90 + 10/1.0 + el 25 % del crucero (800/0.80), porque el escenario no tiene fecha de viaje
-        self.assertEqual(resultado["monto_reserva"], "$ 1,554.44")
-        self.assertEqual(resultado["monto_reserva_q"], "Q 12,249.02")  # el mismo monto por el tipo de cambio
+        # 1000/0.80 + 40/0.90 + 10/1.0 + el 20 % del crucero (800/0.80), porque el escenario no tiene fecha de viaje
+        self.assertEqual(resultado["monto_reserva"], "$ 1,504.44")
+        self.assertEqual(resultado["monto_reserva_q"], "Q 11,855.02")  # el mismo monto por el tipo de cambio
         self.assertEqual(
             resultado["servicios_reserva"],
             [
                 {"nombre": "Boletos", "monto": "$ 1,250.00"},
                 {"nombre": "Seguro de viaje", "monto": "$ 44.44"},
                 {"nombre": "Entradas eventos", "monto": "$ 10.00"},
-                {"nombre": "Cruceros (25 %)", "monto": "$ 250.00"},
+                {"nombre": "Cruceros (20 %)", "monto": "$ 200.00"},
             ],
         )
 
@@ -137,7 +137,7 @@ class PruebaCalculo(unittest.TestCase):
             return api.calcular_estado(estado)["servicios_reserva"]
 
         total = {"nombre": "Cruceros (total)", "monto": "$ 1,000.00"}
-        parcial = {"nombre": "Cruceros (25 %)", "monto": "$ 250.00"}
+        parcial = {"nombre": "Cruceros (20 %)", "monto": "$ 200.00"}
         self.assertEqual(crucero("22/02/2027"), [parcial])  # justo 2 meses: ya cuenta como anticipado
         self.assertEqual(crucero("21/02/2027"), [total])  # un día menos: el crucero completo
         self.assertEqual(crucero("15/07/2027"), [parcial])
@@ -728,6 +728,23 @@ class PruebaPagoObligatorio(unittest.TestCase):
         anio = api.hoy().year + 1
         estado = self.estado(fecha_viaje=f"31/02/{anio}", fecha_cancelacion=f"01/09/{anio}")
         self.assertEqual(api.pago_pendiente(estado)["campo"], "viaje")
+
+    def test_con_un_crucero_pide_su_fecha_de_cancelacion(self):
+        anio = api.hoy().year + 1
+        servicios = [{"base": "BOLETOS NETOS", "montos": {}}, {"base": "CRUCEROS", "montos": {"adultos": "900"}}]
+        estado = self.estado(servicios=servicios, fecha_viaje=f"10/10/{anio}", fecha_cancelacion=f"01/09/{anio}")
+        pendiente = api.pago_pendiente(estado)
+        self.assertEqual(pendiente["campo"], "cancelacion_crucero")
+        self.assertIn("crucero", pendiente["mensaje"])
+        estado["fecha_cancelacion_crucero"] = f"01/08/{anio}"
+        self.assertIsNone(api.pago_pendiente(estado))
+        self.assertIsNone(api.pago_pendiente({**estado, "fecha_cancelacion_crucero": "", "no_reembolsable": True}))
+        self.assertEqual(api.pago_pendiente({**estado, "fecha_cancelacion_crucero": f"11/10/{anio}"})["campo"], "cancelacion_crucero")
+
+    def test_la_casilla_del_crucero_solo_se_ve_con_un_crucero(self):
+        self.assertFalse(api.resultado_pago(self.estado())["crucero"]["visible"])
+        estado = self.estado(servicios=[{"base": "CRUCEROS", "montos": {}}])
+        self.assertTrue(api.resultado_pago(estado)["crucero"]["visible"])
 
     def test_guardar_exige_las_condiciones(self):
         respuesta = api.Api().preparar_guardado(self.estado())
