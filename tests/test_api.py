@@ -112,16 +112,37 @@ class PruebaCalculo(unittest.TestCase):
 
     def test_reserva_suma_seguro_y_entradas(self):
         resultado = api.calcular_estado(escenario(personas={"ADULTOS": "2", "NIÑOS": "0", "INFANTES": "0"}))
-        self.assertEqual(resultado["monto_reserva"], "$ 1,304.44")  # 1000/0.80 + 40/0.90 + 10/1.0
-        self.assertEqual(resultado["monto_reserva_q"], "Q 10,279.02")  # el mismo monto por el tipo de cambio
+        # 1000/0.80 + 40/0.90 + 10/1.0 + el 25 % del crucero (800/0.80), porque el escenario no tiene fecha de viaje
+        self.assertEqual(resultado["monto_reserva"], "$ 1,554.44")
+        self.assertEqual(resultado["monto_reserva_q"], "Q 12,249.02")  # el mismo monto por el tipo de cambio
         self.assertEqual(
             resultado["servicios_reserva"],
             [
                 {"nombre": "Boletos", "monto": "$ 1,250.00"},
                 {"nombre": "Seguro de viaje", "monto": "$ 44.44"},
                 {"nombre": "Entradas eventos", "monto": "$ 10.00"},
+                {"nombre": "Cruceros (25 %)", "monto": "$ 250.00"},
             ],
         )
+
+    def test_reserva_incluye_el_seguro_de_entradas(self):
+        estado = escenario(servicios=[servicio("SEGURO DE ENTRADAS", 10, 10, 10)])  # 10 por persona x 4 personas
+        self.assertEqual(api.calcular_estado(estado)["servicios_reserva"], [{"nombre": "Seguro de entradas", "monto": "$ 40.00"}])
+
+    @mock.patch.object(api, "hoy", lambda: __import__("datetime").date(2026, 12, 22))
+    def test_reserva_del_crucero_segun_los_meses_que_faltan(self):
+        def crucero(fecha_viaje):
+            estado = escenario(servicios=[servicio("CRUCEROS", 0, 0, 800)], fecha_viaje=fecha_viaje, fecha_cancelacion="")
+            estado["no_reembolsable"] = True
+            return api.calcular_estado(estado)["servicios_reserva"]
+
+        total = {"nombre": "Cruceros (total)", "monto": "$ 1,000.00"}
+        parcial = {"nombre": "Cruceros (25 %)", "monto": "$ 250.00"}
+        self.assertEqual(crucero("22/02/2027"), [parcial])  # justo 2 meses: ya cuenta como anticipado
+        self.assertEqual(crucero("21/02/2027"), [total])  # un día menos: el crucero completo
+        self.assertEqual(crucero("15/07/2027"), [parcial])
+        self.assertEqual(crucero("10/01/2027"), [total])
+        self.assertEqual(crucero(""), [parcial])  # sin fecha se asume que hay tiempo
 
     def test_reserva_multiplica_las_entradas_por_persona(self):
         # 10 por persona x 4 personas = 40 de entradas; el seguro de viaje sigue siendo total (36 / 0.90 = 40)

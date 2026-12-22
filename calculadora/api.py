@@ -61,6 +61,8 @@ from .config import (
     OTROS_BANCOS,
     RECARGO_VISACUOTAS,
     SERVICIOS_PAGO_INMEDIATO,
+    CRUCEROS_MESES_ANTICIPO,
+    CRUCEROS_PORCENTAJE_RESERVA,
     VISACUOTAS_MAXIMO,
     VISACUOTAS_TOPE,
     REFERENCIAS_MISCELANEO,
@@ -295,16 +297,24 @@ def clave_columna_grupo(activos):
     return CLAVE_ADULTOS
 
 
-def servicios_de_reserva(servicios, activos, repartir=False, cantidades=None):
-    """Lo que se paga al reservar: boletos (con sus extras), seguro y entradas a eventos.
+def cruceros_con_anticipo(fecha_viaje, hoy_):
+    """True si faltan CRUCEROS_MESES_ANTICIPO meses o más para el viaje. Sin fecha se asume que sí."""
+    if fecha_viaje is None or hoy_ is None:
+        return True
+    return fecha_viaje >= fechas.sumar_meses(hoy_, CRUCEROS_MESES_ANTICIPO)
+
+
+def servicios_de_reserva(servicios, activos, repartir=False, cantidades=None, fecha_viaje=None, hoy_=None):
+    """Lo que se paga al reservar: boletos (con sus extras), seguros, entradas a eventos y cruceros.
 
     Cada servicio es el monto de su columna de grupo (o el total, al repartir) dividido entre
     su proporción de costo. Si el servicio se escribe por persona, se multiplica por las personas del
-    grupo (hace falta `cantidades`). Devuelve [(nombre, monto)] solo con los que tienen monto, o None
-    si algún monto no es válido.
+    grupo (hace falta `cantidades`). Los cruceros van al 25 % de su precio si faltan 2 meses o más
+    para el viaje y completos si falta menos. Devuelve [(nombre, monto)] solo con los que tienen
+    monto, o None si algún monto no es válido.
     """
     clave = CLAVE_TOTAL if repartir else clave_columna_grupo(activos)
-    incluidos = (SERVICIO_BOLETOS,) + SERVICIOS_PAGO_INMEDIATO
+    incluidos = (SERVICIO_BOLETOS,) + SERVICIOS_PAGO_INMEDIATO + (SERVICIO_CRUCEROS,)
     montos = {base: 0.0 for base in incluidos}
     personas = sum((cantidades or {}).get(tipo, 0) for tipo in activos) if cantidades else 1
     for servicio in servicios:
@@ -318,12 +328,25 @@ def servicios_de_reserva(servicios, activos, repartir=False, cantidades=None):
             montos[base] += monto / PROPORCION_COSTO[base]
         except ValueError:
             return None
-    return [(NOMBRES_SERVICIO[base], monto) for base, monto in montos.items() if monto > 0]
+    anticipo = cruceros_con_anticipo(fecha_viaje, hoy_)
+    resultado = []
+    for base, monto in montos.items():
+        if monto <= 0:
+            continue
+        nombre = NOMBRES_SERVICIO[base]
+        if base == SERVICIO_CRUCEROS:
+            if anticipo:
+                monto *= CRUCEROS_PORCENTAJE_RESERVA
+                nombre += f" ({round(CRUCEROS_PORCENTAJE_RESERVA * 100)} %)"
+            else:
+                nombre += " (total)"
+        resultado.append((nombre, monto))
+    return resultado
 
 
-def monto_para_reservar(servicios, activos, repartir=False, cantidades=None):
+def monto_para_reservar(servicios, activos, repartir=False, cantidades=None, fecha_viaje=None, hoy_=None):
     """Suma de lo que se paga al reservar; None si algún monto no es válido."""
-    incluidos = servicios_de_reserva(servicios, activos, repartir, cantidades)
+    incluidos = servicios_de_reserva(servicios, activos, repartir, cantidades, fecha_viaje, hoy_)
     if incluidos is None:
         return None
     return sum(monto for _, monto in incluidos)
@@ -484,7 +507,8 @@ def calcular_estado(estado):
     redondear = bool(estado.get("redondear", True))
     repartir = bool(estado.get("repartir", False))
 
-    reserva = monto_para_reservar(servicios, activos, repartir, cantidades)
+    fecha_viaje = fechas.leer_fecha(str(estado.get("fecha_viaje") or ""))
+    reserva = monto_para_reservar(servicios, activos, repartir, cantidades, fecha_viaje, hoy())
     resultado = {
         "ok": True,
         "activos": activos,
@@ -493,7 +517,7 @@ def calcular_estado(estado):
         "monto_reserva_q": "—" if reserva is None else formato_quetzales(reserva * TIPO_CAMBIO_GTQ),
         "servicios_reserva": [
             {"nombre": nombre, "monto": dinero(monto)}
-            for nombre, monto in (servicios_de_reserva(servicios, activos, repartir, cantidades) or [])
+            for nombre, monto in (servicios_de_reserva(servicios, activos, repartir, cantidades, fecha_viaje, hoy()) or [])
         ],
         "pago": resultado_pago(estado),
     }

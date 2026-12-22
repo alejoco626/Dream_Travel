@@ -246,4 +246,8 @@ VISACUOTAS_TOPE = 99
 RECARGO_VISACUOTAS = 0.05
 
 # Servicios que se pagan al reservar (además de los boletos): su PVP se suma al monto para reservar.
-SERVICIOS_PAGO_INMEDIATO = ("SEGURO DE VIAJE", "ENTRADAS EVENTOS")
+SERVICIOS_PAGO_INMEDIATO = ("SEGURO DE VIAJE", "ENTRADAS EVENTOS", "SEGURO DE ENTRADAS")
+# Cruceros: con CRUCEROS_MESES_ANTICIPO meses o más antes del viaje se reserva con este porcentaje de su
+# precio; con menos tiempo se paga el crucero completo.
+CRUCEROS_MESES_ANTICIPO = 2
+CRUCEROS_PORCENTAJE_RESERVA = 0.25

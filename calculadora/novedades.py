@@ -17,6 +17,18 @@ SECCIONES = (
 )
 
 NOVEDADES = {
+    "1.0.26": {
+        "nuevo": [
+            "Servicio nuevo: Seguro de entradas, sin porcentaje agregado",
+            "El monto para reservar también se ve en quetzales",
+            "El monto para reservar suma el seguro de entradas y los cruceros: el 25 % si faltan 2 meses o más para el viaje, completo si falta menos",
+        ],
+        "cambios": [
+            "Entradas eventos y Seguro de entradas se escriben por persona",
+            "«Fecha de viaje» ahora es «Fecha de inicio del viaje» y «Fecha de pago» es «Fecha límite de pago»",
+            "El cambio entre modo claro y oscuro es más rápido y fluido",
+        ],
+    },
     "1.0.25": {
         "nuevo": [
             "Visacuotas: elige el banco y las cuotas; pasado el máximo se agrega el 5 % de recargo",
