@@ -118,6 +118,10 @@ class PruebaCrucero(unittest.TestCase):
     def test_con_menos_de_dos_meses_para_el_viaje_se_paga_completo(self):
         r = revisar_crucero("05/01/2027", "10/01/2027", self.hoy)
         self.assertEqual(r["texto"], "Crucero: se paga completo al reservar")
+        self.assertEqual(r["plazo"], "Faltan 19 días para el viaje (menos de 2 meses)")
+        r = revisar_crucero("01/02/2027", "21/02/2027", self.hoy)
+        self.assertEqual(r["plazo"], "Faltan 1 mes y 30 días para el viaje (menos de 2 meses)")
+        self.assertEqual(revisar_crucero("22/12/2026", "22/12/2026", self.hoy)["plazo"], "El viaje empieza hoy")
 
     def test_justo_dos_meses_cuenta_como_anticipo(self):
         self.assertIn("Fecha límite", revisar_crucero("01/02/2027", "22/02/2027", self.hoy)["texto"])

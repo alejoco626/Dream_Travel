@@ -110,7 +110,11 @@ def revisar_crucero(texto_cancelacion, texto_viaje, hoy):
             "campo": "cancelacion_crucero",
         }
     if not crucero_con_anticipo(viaje, hoy):
-        return {"texto": "Crucero: se paga completo al reservar", "tono": "alerta", "plazo": "Faltan menos de 2 meses para el viaje", "campo": None}
+        if viaje <= hoy:
+            plazo = "El viaje empieza hoy" if viaje == hoy else "La fecha de inicio del viaje ya pasó"
+        else:
+            plazo = f"Faltan {tiempo_hasta(hoy, viaje)[2]} para el viaje (menos de {CRUCEROS_MESES_ANTICIPO} meses)"
+        return {"texto": "Crucero: se paga completo al reservar", "tono": "alerta", "plazo": plazo, "campo": None}
     pago = restar_meses(cancelacion, CRUCEROS_MESES_ANTICIPO)
     tono, plazo = plazo_de_pago(pago, hoy)
     return {
@@ -125,20 +129,26 @@ def plazo_de_pago(pago, hoy):
     """(tono, texto) según el tiempo que queda: verde con un mes o más, amarillo desde 15 días, rojo con menos."""
     if pago <= hoy:
         return "peligro", "Hay que pagar hoy" if pago == hoy else "La fecha límite de pago ya pasó: hay que pagar hoy"
+    meses, dias, tiempo = tiempo_hasta(hoy, pago)
+    if meses:
+        tono = "exito"
+    else:
+        tono = "alerta" if dias >= DIAS_ANTES_DE_CANCELACION else "peligro"
+    return tono, f"Tienes {tiempo} para pagar"
+
+
+def tiempo_hasta(hoy, fecha):
+    """(meses, días, texto) de hoy a una fecha futura, por ejemplo (2, 5, '2 meses y 5 días')."""
     meses = 0
-    while sumar_meses(hoy, meses + 1) <= pago:
+    while sumar_meses(hoy, meses + 1) <= fecha:
         meses += 1
-    dias = (pago - sumar_meses(hoy, meses)).days
+    dias = (fecha - sumar_meses(hoy, meses)).days
     partes = []
     if meses:
         partes.append(f"{meses} {'mes' if meses == 1 else 'meses'}")
     if dias:
         partes.append(f"{dias} {'día' if dias == 1 else 'días'}")
-    if meses:
-        tono = "exito"
-    else:
-        tono = "alerta" if dias >= DIAS_ANTES_DE_CANCELACION else "peligro"
-    return tono, f"Tienes {' y '.join(partes)} para pagar"
+    return meses, dias, " y ".join(partes)
 
 
 def con_diagonales(texto):
