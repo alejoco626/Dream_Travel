@@ -199,7 +199,7 @@
           </section>
 
           <!-- PRESUPUESTO (uso interno) -->
-          <section class="tarjeta" aria-labelledby="t-desglose">
+          <section class="tarjeta" id="tarjeta-desglose" aria-labelledby="t-desglose">
             <div class="cabeza-seccion con-interruptor cabeza-desglose">
               <h2 class="titulo-seccion" id="t-desglose">PRESUPUESTO</h2>
               <span class="nota-interna" data-ayuda="Muestra costos netos: es para el equipo, no se le manda al cliente">
@@ -371,6 +371,9 @@
           </button>
           <button class="boton-captura" id="boton-captura" type="button" data-ayuda="Copiar y guardar captura de toda la calculadora · Ctrl + Shift + S" aria-label="Copiar y guardar captura de toda la calculadora">
             <svg class="icono"><use href="#i-camara" /></svg>
+          </button>
+          <button class="boton-captura boton-captura-opciones" id="boton-captura-opciones" type="button" data-ayuda="Elegir qué capturar" aria-label="Elegir qué capturar" aria-haspopup="true" aria-expanded="false">
+            <svg class="icono"><use href="#i-chevron" /></svg>
           </button>
         </div>
       </footer>

@@ -63,6 +63,21 @@ class PruebaTextos(unittest.TestCase):
         self.assertEqual(
             historial.nombre_captura(momento, {"ADULTOS": 1}, 0, 'a/b:c*?"<>|'), "2026-11-24 11h36 · abc · 1A.png"
         )
+        self.assertEqual(
+            historial.nombre_captura(momento, personas, 4701.0, "Familia López", "", "presupuesto"),
+            "2026-11-24 11h36 · Familia López · 3A 2N · $4,701 · Presupuesto.png",
+        )
+        self.assertEqual(
+            historial.nombre_captura(momento, personas, 4701.0, "Familia López", "", "calculo"),
+            "2026-11-24 11h36 · Familia López · 3A 2N · $4,701 · Cálculo.png",
+        )
+        self.assertEqual(
+            historial.nombre_captura(momento, personas, 4701.0, "Familia López", "", "otra"),
+            "2026-11-24 11h36 · Familia López · 3A 2N · $4,701.png",
+        )
+        largo = historial.nombre_captura(momento, personas, 4701.0, "x" * 300, "", "presupuesto")
+        self.assertTrue(largo.endswith(" · Presupuesto.png"))
+        self.assertLessEqual(len(largo), 150 + 4)
 
 
 class PruebaHistorial(unittest.TestCase):

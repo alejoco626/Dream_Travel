@@ -1133,6 +1133,7 @@ class Api:
                 resumen.get("monto_pvp", 0.0) if resumen.get("ok") else 0.0,
                 historial.limpiar_referencia(info.get("referencia")),
                 re.sub(r"\D", "", str(info.get("negociacion") or "")),
+                str(info.get("parte") or ""),
             )
             open(ruta, "xb").close()  # reserva el nombre y confirma que se puede escribir
             self._hilo_captura = threading.Thread(target=self._guardar_captura, args=(imagen, ruta))

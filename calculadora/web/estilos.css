@@ -1422,6 +1422,44 @@ div.copiable {
   width: 18px;
   height: 18px;
 }
+.boton-captura-opciones {
+  width: 20px;
+}
+.boton-captura-opciones svg {
+  width: 14px;
+  height: 14px;
+  transition: transform var(--rapido) ease;
+}
+.boton-captura-opciones[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.menu-captura {
+  display: grid;
+  gap: 2px;
+  min-width: 250px;
+}
+.opcion-captura {
+  display: grid;
+  gap: 1px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 8px;
+  font: inherit;
+  color: var(--texto);
+}
+.opcion-captura span {
+  font-size: 12px;
+  color: var(--icono);
+}
+.opcion-captura:hover,
+.opcion-captura:focus-visible {
+  background: var(--celeste-suave);
+  color: var(--celeste);
+  outline: none;
+}
 
 .ayuda {
   position: fixed;
@@ -1601,6 +1639,7 @@ div.copiable {
 .app.capturando .agregar-extra,
 .app.capturando .enlace-descripcion,
 .app.capturando #boton-tema,
+.app.capturando .boton-captura-opciones,
 .app.capturando #visa-escala {
   display: none;
 }

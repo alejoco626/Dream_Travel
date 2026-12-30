@@ -156,8 +156,11 @@ def monto_corto(valor):
     return f"${valor:,.0f}" if abs(valor - round(valor)) < 0.005 else f"${valor:,.2f}"
 
 
-def nombre_captura(momento, personas, total, referencia="", negociacion=""):
-    """'2026-11-24 11h36 · Familia López · 3A 2N · $4,701.png'."""
+PARTES_CAPTURA = {"calculo": "Cálculo", "presupuesto": "Presupuesto"}
+
+
+def nombre_captura(momento, personas, total, referencia="", negociacion="", parte=""):
+    """'2026-11-24 11h36 · Familia López · 3A 2N · $4,701.png'; con parte: '… · $4,701 · Presupuesto.png'."""
     partes = [f"{momento:%Y-%m-%d %Hh%M}"]
     etiqueta = nombre_seguro(referencia) or (f"Negociación {negociacion}" if negociacion else "")
     if etiqueta:
@@ -166,7 +169,8 @@ def nombre_captura(momento, personas, total, referencia="", negociacion=""):
         partes.append(personas_corto(personas))
     if total > 0:
         partes.append(monto_corto(total))
-    return nombre_seguro(" · ".join(partes))[:150] + ".png"
+    sufijo = f" · {PARTES_CAPTURA[parte]}" if parte in PARTES_CAPTURA else ""
+    return nombre_seguro(" · ".join(partes))[: 150 - len(sufijo)] + sufijo + ".png"
 
 
 def ruta_libre(ruta):
@@ -459,8 +463,8 @@ class Historial:
                 ruta_libre(self.ruta("Respaldos Excel", nombre)), datos["registros"], nombre_periodo(datos["periodo"])
             )
 
-    def ruta_captura(self, personas, total, referencia="", negociacion=""):
+    def ruta_captura(self, personas, total, referencia="", negociacion="", parte=""):
         momento = self._ahora()
         carpeta = self.ruta("Capturas", carpeta_de_mes(f"{momento:%Y-%m}"))
         os.makedirs(carpeta, exist_ok=True)
-        return ruta_libre(os.path.join(carpeta, nombre_captura(momento, personas, total, referencia, negociacion)))
+        return ruta_libre(os.path.join(carpeta, nombre_captura(momento, personas, total, referencia, negociacion, parte)))

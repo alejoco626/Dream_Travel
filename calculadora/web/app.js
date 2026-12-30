@@ -1826,11 +1826,41 @@
     return Math.max(1, Math.min(deseada, Math.sqrt(PIXELES_MAXIMOS / area)));
   }
 
-  function capturar() {
-    return conCarga($("#boton-captura"), hacerCaptura);
+  const PARTES_CAPTURA = [
+    ["completa", "Completa", "Cálculo y presupuesto"],
+    ["calculo", "Solo cálculo", "Personas, servicios y condiciones de pago"],
+    ["presupuesto", "Solo presupuesto", "La tabla con costos netos y PVP"],
+  ];
+
+  function capturar(parte = "completa") {
+    return conCarga($("#boton-captura"), () => hacerCaptura(parte));
   }
 
-  async function hacerCaptura() {
+  function abrirMenuCaptura() {
+    const ancla = $("#boton-captura-opciones");
+    if (flotante && flotante.ancla === ancla) {
+      cerrarFlotante();
+      return;
+    }
+    const menu = crear(`<div class="flotante menu-captura" role="menu"></div>`);
+    PARTES_CAPTURA.forEach(([parte, nombre, detalle]) => {
+      const opcion = crear(
+        `<button type="button" class="opcion-captura" role="menuitem"><strong></strong><span></span></button>`
+      );
+      $("strong", opcion).textContent = nombre;
+      $("span", opcion).textContent = detalle;
+      opcion.addEventListener("click", () => {
+        cerrarFlotante(true);
+        capturar(parte);
+      });
+      menu.append(opcion);
+    });
+    ancla.setAttribute("aria-expanded", "true");
+    abrirFlotante(menu, ancla);
+    $("button", menu).focus();
+  }
+
+  async function hacerCaptura(parte = "completa") {
     const boton = $("#boton-captura");
     if (boton.disabled) return;
     if (!(await exigirPago())) return;
@@ -1838,14 +1868,15 @@
     cerrarFlotante(true);
     ocultarAyuda();
     try {
-      const app = $("#app");
-      const lienzo = await window.html2canvas(app, {
+      const objetivo = parte === "presupuesto" ? $("#tarjeta-desglose") : $("#app");
+      const lienzo = await window.html2canvas(objetivo, {
         backgroundColor: getComputedStyle(document.body).getPropertyValue("--lienzo").trim() || "#EEF2F6",
-        scale: escalaCaptura(app),
+        scale: escalaCaptura(objetivo),
         logging: false,
-        onclone: prepararCaptura,
+        onclone: (documento) => prepararCaptura(documento, parte),
       });
       const respuesta = await api.copiar_captura(lienzo.toDataURL("image/png"), {
+        parte,
         estado: estadoCompleto(),
         referencia: negociacionActual ? negociacionActual.referencia : "",
         negociacion: negociacionActual ? negociacionActual.negociacion : "",
@@ -1919,13 +1950,17 @@
   }
 
   /** Ajusta el clon que dibuja html2canvas para que se vea igual que la pantalla. */
-  function prepararCaptura(documento) {
+  function prepararCaptura(documento, parte = "completa") {
     const ventana = documento.defaultView;
     documento.getElementById("app").classList.add("capturando");
-    // El desglose sale en la captura aunque esté plegado en la pantalla
-    documento.getElementById("bloque-desglose").classList.remove("cerrado");
-    const botonDesglose = documento.getElementById("boton-desglose");
-    if (botonDesglose) botonDesglose.remove();
+    if (parte === "calculo") {
+      documento.getElementById("tarjeta-desglose").remove();
+    } else {
+      // El desglose sale en la captura aunque esté plegado en la pantalla
+      documento.getElementById("bloque-desglose").classList.remove("cerrado");
+      const botonDesglose = documento.getElementById("boton-desglose");
+      if (botonDesglose) botonDesglose.remove();
+    }
 
     // html2canvas no resuelve <use>: se copia el dibujo del símbolo dentro de cada ícono
     // y se fijan los colores calculados, porque el SVG se dibuja aparte, sin la hoja de estilos.
@@ -2807,7 +2842,7 @@
       ["i-intercambiar", "Otras herramientas", `La caja de abajo se despliega con un clic y tiene dos ayudas. La conversión pasa quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. El ajuste compara el precio por adulto que quieres ofrecer contra el actual. Ninguno cambia el presupuesto.`, "herramientas"],
       ["i-luna", "Modo claro y oscuro", "El botón de la luna, arriba a la derecha, cambia el tema. La calculadora recuerda tu elección.", "tema_oscuro"],
       ["i-reloj", "Historial", `Negociaciones del mes por día. Abre el enlace o copia montos con un clic, y reabre cualquier cotización. El día 2 de cada mes se guarda un Excel y empieza de nuevo. ${atajo("Ctrl", "H")}`],
-      ["i-camara", "Tomar captura", `Copia la calculadora completa como imagen y la guarda en la carpeta Capturas con fecha, nombre de la negociación, personas y monto. ${atajo("Ctrl", "Shift", "S")}`],
+      ["i-camara", "Tomar captura", `Copia la calculadora completa como imagen y la guarda en la carpeta Capturas con fecha, nombre de la negociación, personas y monto. La flecha de al lado deja elegir solo el cálculo (hasta las condiciones de pago) o solo el presupuesto, para que cada imagen sea más corta y Bitrix24 la muestre como imagen. ${atajo("Ctrl", "Shift", "S")}`],
       ["i-copiar", "Copiar cálculo", "Guarda todos los datos de la cotización para pegarlos en otra calculadora."],
       ["i-pegar", "Pegar cálculo", "Carga el cálculo copiado en esta calculadora, para armar una cotización parecida cambiando solo lo necesario."],
       ["i-reparto", "Repartir monto", `Para cotizaciones atípicas: escribes un solo total por servicio y se reparte adulto ${config.pesos_reparto.ADULTOS} · niño ${config.pesos_reparto["NIÑOS"]} · infante ${config.pesos_reparto.INFANTES}.`],
@@ -2974,7 +3009,8 @@
     $("#agregar-servicio").addEventListener("click", abrirMenuServicios);
     $("#boton-calcular").addEventListener("click", () => conCarga($("#boton-calcular"), () => calcular(true)));
     $("#boton-limpiar").addEventListener("click", limpiar);
-    $("#boton-captura").addEventListener("click", capturar);
+    $("#boton-captura").addEventListener("click", () => capturar());
+    $("#boton-captura-opciones").addEventListener("click", abrirMenuCaptura);
     $("#boton-copiar-datos").addEventListener("click", copiarDatos);
     $("#boton-pegar").addEventListener("click", pegarDatos);
     $("#boton-guardar").addEventListener("click", () => conCarga($("#boton-guardar"), abrirGuardar));
@@ -3065,7 +3101,7 @@
       const tecla = evento.key.toLowerCase();
       const atajo =
         evento.key === "F1" ? () => abrirFunciones()
-        : teclaCtrl(evento) && evento.shiftKey && tecla === "s" ? capturar
+        : teclaCtrl(evento) && evento.shiftKey && tecla === "s" ? () => capturar()
         : teclaCtrl(evento) && !evento.shiftKey && tecla === "g" ? abrirGuardar
         : teclaCtrl(evento) && !evento.shiftKey && tecla === "h" ? abrirHistorial
         : teclaCtrl(evento) && !evento.shiftKey && tecla === "l" ? limpiar
