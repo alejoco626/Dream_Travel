@@ -691,8 +691,6 @@ class PruebaPresupuestoDetallado(unittest.TestCase):
         self.assertEqual(resultado["campo"]["fila"], 1)
 
 
-if __name__ == "__main__":
-    unittest.main()
 
 
 class PruebaPagoObligatorio(unittest.TestCase):
@@ -915,3 +913,49 @@ class PruebaCopiarDatos(unittest.TestCase):
             respuesta = api.Api().pegar_datos()
         self.assertFalse(respuesta["ok"])
         self.assertIn("Copiar datos", respuesta["mensaje"])
+
+
+class PruebaPortapapelesDeImagen(unittest.TestCase):
+    """La captura queda en el portapapeles como imagen (mapa de bits), no como archivo."""
+
+    def _portapapeles_falso(self):
+        formatos = {}
+        falso = mock.MagicMock()
+        falso.CF_DIB = 8
+        falso.CF_HDROP = 15
+        falso.SetClipboardData.side_effect = lambda formato, datos: formatos.__setitem__(formato, datos)
+        return falso, formatos
+
+    def test_copia_un_mapa_de_bits_valido_y_nada_mas(self):
+        from PIL import Image
+
+        imagen = Image.new("RGB", (301, 199), (10, 90, 160))
+        imagen.putpixel((0, 0), (255, 0, 0))
+        imagen.putpixel((300, 198), (0, 255, 0))
+        falso, formatos = self._portapapeles_falso()
+        with mock.patch.dict(sys.modules, {"win32clipboard": falso}), mock.patch.object(api.plataforma, "ES_MAC", False):
+            api.copiar_imagen_portapapeles(imagen)
+        self.assertEqual(list(formatos), [falso.CF_DIB])
+        self.assertNotIn(falso.CF_HDROP, formatos)
+        falso.EmptyClipboard.assert_called_once()
+        falso.CloseClipboard.assert_called_once()
+        cabecera = b"BM" + (14 + len(formatos[falso.CF_DIB])).to_bytes(4, "little") + bytes(4) + (14 + 40).to_bytes(4, "little")
+        copia = Image.open(io.BytesIO(cabecera + formatos[falso.CF_DIB])).convert("RGB")
+        self.assertEqual(copia.size, (301, 199))
+        self.assertEqual(copia.getpixel((0, 0)), (255, 0, 0))
+        self.assertEqual(copia.getpixel((300, 198)), (0, 255, 0))
+        self.assertEqual(copia.getpixel((150, 100)), (10, 90, 160))
+
+    def test_cierra_el_portapapeles_aunque_falle(self):
+        from PIL import Image
+
+        falso, _ = self._portapapeles_falso()
+        falso.SetClipboardData.side_effect = OSError("ocupado")
+        with mock.patch.dict(sys.modules, {"win32clipboard": falso}), mock.patch.object(api.plataforma, "ES_MAC", False):
+            with self.assertRaises(OSError):
+                api.copiar_imagen_portapapeles(Image.new("RGB", (4, 4)))
+        falso.CloseClipboard.assert_called_once()
+
+
+if __name__ == "__main__":
+    unittest.main()

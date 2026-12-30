@@ -1819,25 +1819,34 @@
   // ---------------------------------------------------------------- captura
   /** La captura se dibuja a 4x (o más en pantallas densas) para que al acercarla el texto siga nítido; se limita para no pasar el tope del lienzo. */
   const ESCALA_CAPTURA = 4;
-  const PIXELES_MAXIMOS = 36000000;
-  const LADO_MAXIMO = 16000;
-  function escalaCaptura(elemento, parte = "completa") {
-    const deseada = Math.max(ESCALA_CAPTURA, window.devicePixelRatio || 1);
-    const ancho = Math.max(1, elemento.scrollWidth);
-    let alto = Math.max(1, elemento.scrollHeight);
-    // La captura abre el desglose aunque esté plegado
-    const desglose =
-      parte !== "calculo" && $("#bloque-desglose").classList.contains("cerrado") ? $("#contenido-desglose").scrollHeight : 0;
-    if (elemento.id === "app") {
-      // Las columnas se desplazan por dentro de la ventana: la captura las muestra enteras
-      const oculto = (caja) => Math.max(0, caja.scrollHeight - caja.clientHeight);
-      alto += Math.max(oculto($(".principal")) + desglose, oculto($(".panel > .contenido")));
-    } else {
-      alto += desglose;
-    }
+  const PIXELES_MAXIMOS = 20000000;
+  const LADO_MAXIMO = 8000;
+  // Ancho con el que se dibuja cada captura, para que salga casi cuadrada sin importar el tamaño de la ventana
+  const ANCHO_VENTANA_CAPTURA = { completa: 2240, calculo: 1800, presupuesto: 1440 };
+  const ANCHO_BASE_CALCULO = 1240;
+  const ANCHO_MAXIMO_CALCULO = 1800;
+  const ANCHO_PRESUPUESTO = 820;
+  const ANCHO_DOS_COLUMNAS = 1500;
+  const ENCABEZADO_PRESUPUESTO = 110;
+  const ESCALA_PREVIA = 0.2;
+
+  function escalaCaptura(ancho, alto) {
     const porArea = Math.sqrt(PIXELES_MAXIMOS / (ancho * alto));
     const porLado = LADO_MAXIMO / Math.max(ancho, alto);
-    return Math.max(1, Math.min(deseada, porArea, porLado));
+    return Math.max(0.5, Math.min(ESCALA_CAPTURA, porArea, porLado));
+  }
+
+  /** Dibuja la captura: una pasada pequeña mide el tamaño real y la definitiva usa la escala que cabe. */
+  async function dibujarCaptura(objetivo, parte) {
+    const opciones = {
+      backgroundColor: getComputedStyle(document.body).getPropertyValue("--lienzo").trim() || "#EEF2F6",
+      logging: false,
+      windowWidth: ANCHO_VENTANA_CAPTURA[parte],
+      onclone: (documento) => prepararCaptura(documento, parte),
+    };
+    const previo = await window.html2canvas(objetivo, { ...opciones, scale: ESCALA_PREVIA });
+    const escala = escalaCaptura(previo.width / ESCALA_PREVIA, previo.height / ESCALA_PREVIA);
+    return window.html2canvas(objetivo, { ...opciones, scale: escala });
   }
 
   const PARTES_CAPTURA = [
@@ -1883,12 +1892,7 @@
     ocultarAyuda();
     try {
       const objetivo = parte === "presupuesto" ? $("#tarjeta-desglose") : $("#app");
-      const lienzo = await window.html2canvas(objetivo, {
-        backgroundColor: getComputedStyle(document.body).getPropertyValue("--lienzo").trim() || "#EEF2F6",
-        scale: escalaCaptura(objetivo, parte),
-        logging: false,
-        onclone: (documento) => prepararCaptura(documento, parte),
-      });
+      const lienzo = await dibujarCaptura(objetivo, parte);
       const respuesta = await api.copiar_captura(lienzo.toDataURL("image/png"), {
         parte,
         estado: estadoCompleto(),
@@ -1969,6 +1973,7 @@
     documento.getElementById("app").classList.add("capturando");
     if (parte === "calculo") {
       documento.getElementById("tarjeta-desglose").remove();
+      ensancharCalculo(documento);
     } else {
       // El desglose sale en la captura aunque esté plegado en la pantalla
       documento.getElementById("bloque-desglose").classList.remove("cerrado");
@@ -2051,6 +2056,87 @@
       if (estilo.textAlign === "center") caja.classList.add("centro");
       campo.replaceWith(caja);
     });
+
+    if (parte === "completa") disponerCompleta(documento);
+    else if (parte === "presupuesto") formarPresupuesto(documento);
+  }
+
+  /** El cálculo se ensancha cuando es largo, para que la imagen no quede alta. */
+  function ensancharCalculo(documento) {
+    const app = documento.getElementById("app");
+    app.style.width = `${ANCHO_BASE_CALCULO}px`;
+    const alto = app.offsetHeight;
+    app.style.width = `${Math.min(ANCHO_MAXIMO_CALCULO, Math.max(ANCHO_BASE_CALCULO, alto))}px`;
+  }
+
+  /** Presupuesto debajo del cálculo o a su derecha: se queda con la disposición más cercana a un cuadrado. */
+  function disponerCompleta(documento) {
+    const app = documento.getElementById("app");
+    const tarjeta = documento.getElementById("tarjeta-desglose");
+    const principal = documento.getElementById("principal");
+    const medir = (ancho) => {
+      app.style.width = `${ancho}px`;
+      return app.offsetHeight / ancho;
+    };
+    // Una imagen alta se penaliza más: es la que Bitrix24 manda como archivo
+    const desviacion = (proporcion) => (proporcion > 1 ? Math.log(proporcion) * 1.5 : -Math.log(proporcion));
+    const apilada = medir(1440);
+    documento.querySelector(".cuerpo").append(tarjeta);
+    tarjeta.style.cssText = `flex:none;width:${ANCHO_PRESUPUESTO}px;align-self:flex-start;margin:0`;
+    const lado = medir(ANCHO_VENTANA_CAPTURA.completa);
+    if (desviacion(apilada) <= desviacion(lado)) {
+      principal.append(tarjeta);
+      tarjeta.removeAttribute("style");
+      medir(1440);
+    }
+  }
+
+  /** Ancho del presupuesto solo: más angosto si es corto y en dos columnas si es muy largo. */
+  function formarPresupuesto(documento) {
+    const tarjeta = documento.getElementById("tarjeta-desglose");
+    const fijar = (ancho) => (tarjeta.style.cssText = `width:${ancho}px;max-width:none;flex:none`);
+    fijar(ANCHO_PRESUPUESTO);
+    const alto = tarjeta.offsetHeight;
+    // Con dos columnas la altura baja a la mitad más el encabezado; se elige la forma más cercana a un cuadrado
+    const desviacion = (proporcion) => (proporcion > 1 ? Math.log(proporcion) * 1.5 : -Math.log(proporcion));
+    const altoDos = (alto - ENCABEZADO_PRESUPUESTO) / 2 + ENCABEZADO_PRESUPUESTO;
+    if (desviacion(alto / ANCHO_PRESUPUESTO) <= desviacion(altoDos / ANCHO_DOS_COLUMNAS)) {
+      fijar(Math.min(ANCHO_PRESUPUESTO, Math.max(700, alto)));
+      return;
+    }
+    const tabla = documento.querySelector("#contenido-desglose .tabla-desglose");
+    const filas = Array.from(tabla.querySelectorAll("tbody tr"));
+    const total = filas.pop();
+    const bloques = [];
+    filas.forEach((fila) => {
+      if (fila.classList.contains("grupo")) bloques.push([]);
+      if (bloques.length && !fila.classList.contains("separador")) bloques[bloques.length - 1].push(fila);
+    });
+    const columnas = tabla.querySelectorAll("thead th").length;
+    const separador = () => {
+      const fila = documento.createElement("tr");
+      fila.className = "separador";
+      fila.append(Object.assign(documento.createElement("td"), { colSpan: columnas }));
+      return fila;
+    };
+    const mitad = bloques.reduce((suma, bloque) => suma + bloque.length, 0) / 2;
+    const segunda = tabla.cloneNode(true);
+    [tabla, segunda].forEach((parte) => parte.querySelector("tbody").replaceChildren());
+    let contadas = 0;
+    bloques.forEach((bloque) => {
+      const destino = contadas < mitad ? tabla : segunda;
+      const cuerpo = destino.querySelector("tbody");
+      if (cuerpo.children.length) cuerpo.append(separador());
+      bloque.forEach((fila) => cuerpo.append(fila));
+      contadas += bloque.length;
+    });
+    segunda.querySelector("tbody").append(total);
+    const envoltura = documento.createElement("div");
+    envoltura.style.cssText = "display:flex;gap:20px;align-items:flex-start";
+    tabla.replaceWith(envoltura);
+    envoltura.append(tabla, segunda);
+    [tabla, segunda].forEach((parte) => (parte.style.cssText = "flex:1;min-width:0"));
+    fijar(ANCHO_DOS_COLUMNAS);
   }
 
   window.__prepararCaptura = prepararCaptura; // usado por las pruebas de la vista previa
@@ -2856,7 +2942,7 @@
       ["i-intercambiar", "Otras herramientas", `La caja de abajo se despliega con un clic y tiene dos ayudas. La conversión pasa quetzales a dólares o al revés con el botón ⇄, a ${config.tipo_cambio}. El ajuste compara el precio por adulto que quieres ofrecer contra el actual. Ninguno cambia el presupuesto.`, "herramientas"],
       ["i-luna", "Modo claro y oscuro", "El botón de la luna, arriba a la derecha, cambia el tema. La calculadora recuerda tu elección.", "tema_oscuro"],
       ["i-reloj", "Historial", `Negociaciones del mes por día. Abre el enlace o copia montos con un clic, y reabre cualquier cotización. El día 2 de cada mes se guarda un Excel y empieza de nuevo. ${atajo("Ctrl", "H")}`],
-      ["i-camara", "Tomar captura", `Copia la calculadora completa como imagen y la guarda en la carpeta Capturas con fecha, nombre de la negociación, personas y monto. La flecha de al lado deja elegir solo el cálculo (hasta las condiciones de pago) o solo el presupuesto, para que cada imagen sea más corta y Bitrix24 la muestre como imagen. ${atajo("Ctrl", "Shift", "S")}`],
+      ["i-camara", "Tomar captura", `Copia la calculadora completa como imagen y la guarda en la carpeta Capturas con fecha, nombre de la negociación, personas y monto. La flecha de al lado deja elegir solo el cálculo (hasta las condiciones de pago) o solo el presupuesto. Cada imagen se arma casi cuadrada, para que Bitrix24 la muestre como imagen y no como archivo. ${atajo("Ctrl", "Shift", "S")}`],
       ["i-copiar", "Copiar cálculo", "Guarda todos los datos de la cotización para pegarlos en otra calculadora."],
       ["i-pegar", "Pegar cálculo", "Carga el cálculo copiado en esta calculadora, para armar una cotización parecida cambiando solo lo necesario."],
       ["i-reparto", "Repartir monto", `Para cotizaciones atípicas: escribes un solo total por servicio y se reparte adulto ${config.pesos_reparto.ADULTOS} · niño ${config.pesos_reparto["NIÑOS"]} · infante ${config.pesos_reparto.INFANTES}.`],
