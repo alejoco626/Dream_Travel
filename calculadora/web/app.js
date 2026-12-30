@@ -1820,10 +1820,24 @@
   /** La captura se dibuja a 4x (o más en pantallas densas) para que al acercarla el texto siga nítido; se limita para no pasar el tope del lienzo. */
   const ESCALA_CAPTURA = 4;
   const PIXELES_MAXIMOS = 36000000;
-  function escalaCaptura(elemento) {
+  const LADO_MAXIMO = 16000;
+  function escalaCaptura(elemento, parte = "completa") {
     const deseada = Math.max(ESCALA_CAPTURA, window.devicePixelRatio || 1);
-    const area = Math.max(1, elemento.scrollWidth * elemento.scrollHeight);
-    return Math.max(1, Math.min(deseada, Math.sqrt(PIXELES_MAXIMOS / area)));
+    const ancho = Math.max(1, elemento.scrollWidth);
+    let alto = Math.max(1, elemento.scrollHeight);
+    // La captura abre el desglose aunque esté plegado
+    const desglose =
+      parte !== "calculo" && $("#bloque-desglose").classList.contains("cerrado") ? $("#contenido-desglose").scrollHeight : 0;
+    if (elemento.id === "app") {
+      // Las columnas se desplazan por dentro de la ventana: la captura las muestra enteras
+      const oculto = (caja) => Math.max(0, caja.scrollHeight - caja.clientHeight);
+      alto += Math.max(oculto($(".principal")) + desglose, oculto($(".panel > .contenido")));
+    } else {
+      alto += desglose;
+    }
+    const porArea = Math.sqrt(PIXELES_MAXIMOS / (ancho * alto));
+    const porLado = LADO_MAXIMO / Math.max(ancho, alto);
+    return Math.max(1, Math.min(deseada, porArea, porLado));
   }
 
   const PARTES_CAPTURA = [
@@ -1871,7 +1885,7 @@
       const objetivo = parte === "presupuesto" ? $("#tarjeta-desglose") : $("#app");
       const lienzo = await window.html2canvas(objetivo, {
         backgroundColor: getComputedStyle(document.body).getPropertyValue("--lienzo").trim() || "#EEF2F6",
-        scale: escalaCaptura(objetivo),
+        scale: escalaCaptura(objetivo, parte),
         logging: false,
         onclone: (documento) => prepararCaptura(documento, parte),
       });
