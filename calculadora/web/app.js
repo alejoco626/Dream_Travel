@@ -1820,7 +1820,7 @@
   /** La captura se dibuja a 4x (o más en pantallas densas) para que al acercarla el texto siga nítido; se limita para no pasar el tope del lienzo. */
   const ESCALA_CAPTURA = 4;
   const PIXELES_MAXIMOS = 36000000;
-  const LADO_MAXIMO = 6500;
+  const LADO_MAXIMO = 6900;
   // Ancho con el que se dibuja cada captura, para que salga casi cuadrada sin importar el tamaño de la ventana
   const ANCHO_VENTANA_CAPTURA = { completa: 2240, calculo: 1800, presupuesto: 1440 };
   const ANCHO_BASE_CALCULO = 1240;
