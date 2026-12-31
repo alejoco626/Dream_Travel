@@ -21,9 +21,10 @@ NOVEDADES = {
         "nuevo": [
             "Servicio nuevo: Seguro de entradas, sin porcentaje agregado",
             "El monto para reservar también se ve en quetzales",
-            "El monto para reservar suma el seguro de entradas y los cruceros: el 20 % si faltan 2 meses o más para el viaje, completo si falta menos",
-            "Casilla para la fecha de cancelación del crucero, con su fecha límite de pago",
+            "El monto para reservar suma el seguro de entradas y los cruceros: el 20 % si faltan 4 meses o más para la cancelación del crucero, completo si falta menos",
+            "Casilla para la fecha de cancelación del crucero, con su fecha límite de pago (60 días antes de la cancelación)",
             "Capturas casi cuadradas: completa, solo del cálculo o solo del presupuesto (flecha junto a la cámara), para que Bitrix24 las muestre como imagen",
+            "La calidad de la captura se ajusta sola: las pequeñas salen con más píxeles y las muy grandes con menos",
         ],
         "cambios": [
             "Entradas eventos y Seguro de entradas se escriben por persona",

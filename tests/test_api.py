@@ -131,17 +131,18 @@ class PruebaCalculo(unittest.TestCase):
 
     @mock.patch.object(api, "hoy", lambda: __import__("datetime").date(2026, 12, 22))
     def test_reserva_del_crucero_segun_los_meses_que_faltan(self):
-        def crucero(fecha_viaje):
-            estado = escenario(servicios=[servicio("CRUCEROS", 0, 0, 800)], fecha_viaje=fecha_viaje, fecha_cancelacion="")
+        def crucero(fecha_cancelacion):
+            estado = escenario(servicios=[servicio("CRUCEROS", 0, 0, 800)], fecha_viaje="15/12/2027", fecha_cancelacion="")
             estado["no_reembolsable"] = True
+            estado["fecha_cancelacion_crucero"] = fecha_cancelacion
             return api.calcular_estado(estado)["servicios_reserva"]
 
         total = {"nombre": "Cruceros (total)", "monto": "$ 1,000.00"}
         parcial = {"nombre": "Cruceros (20 %)", "monto": "$ 200.00"}
-        self.assertEqual(crucero("22/02/2027"), [parcial])  # justo 2 meses: ya cuenta como anticipado
-        self.assertEqual(crucero("21/02/2027"), [total])  # un día menos: el crucero completo
+        self.assertEqual(crucero("22/04/2027"), [parcial])  # justo 4 meses: ya hay plan de pagos
+        self.assertEqual(crucero("21/04/2027"), [total])  # un día menos: el crucero completo
         self.assertEqual(crucero("15/07/2027"), [parcial])
-        self.assertEqual(crucero("10/01/2027"), [total])
+        self.assertEqual(crucero("10/02/2027"), [total])
         self.assertEqual(crucero(""), [parcial])  # sin fecha se asume que hay tiempo
 
     def test_reserva_multiplica_las_entradas_por_persona(self):

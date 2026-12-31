@@ -247,8 +247,9 @@ RECARGO_VISACUOTAS = 0.05
 
 # Servicios que se pagan al reservar (además de los boletos): su PVP se suma al monto para reservar.
 SERVICIOS_PAGO_INMEDIATO = ("SEGURO DE VIAJE", "ENTRADAS EVENTOS", "SEGURO DE ENTRADAS")
-# Cruceros: con CRUCEROS_MESES_ANTICIPO meses o más antes del viaje se reserva con este porcentaje de su
-# precio y el resto se paga CRUCEROS_MESES_ANTICIPO meses antes de su cancelación; con menos tiempo se
-# paga el crucero completo al reservar.
-CRUCEROS_MESES_ANTICIPO = 2
+# Cruceros: si faltan CRUCEROS_MESES_PLAN meses o más para la cancelación del crucero hay plan de pagos:
+# se reserva con este porcentaje de su precio y el resto se paga CRUCEROS_DIAS_PAGO_FINAL días antes de
+# la cancelación. Con menos tiempo se paga el crucero completo al reservar.
+CRUCEROS_MESES_PLAN = 4
+CRUCEROS_DIAS_PAGO_FINAL = 60
 CRUCEROS_PORCENTAJE_RESERVA = 0.20

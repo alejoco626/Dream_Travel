@@ -110,22 +110,26 @@ class PruebaPlazoDePago(unittest.TestCase):
 class PruebaCrucero(unittest.TestCase):
     hoy = date(2026, 12, 22)
 
-    def test_con_anticipo_el_resto_se_paga_dos_meses_antes_de_la_cancelacion(self):
+    def test_con_plan_el_resto_se_paga_sesenta_dias_antes_de_la_cancelacion(self):
         r = revisar_crucero("01/06/2027", "15/07/2027", self.hoy)
-        self.assertEqual(r["texto"], "Fecha límite de pago del crucero: 01/04/2027")
+        self.assertEqual(r["texto"], "Fecha límite de pago del crucero: 02/04/2027")
         self.assertEqual(r["tono"], "exito")
 
-    def test_con_menos_de_dos_meses_para_el_viaje_se_paga_completo(self):
-        r = revisar_crucero("05/01/2027", "10/01/2027", self.hoy)
+    def test_con_menos_de_cuatro_meses_para_la_cancelacion_se_paga_completo(self):
+        r = revisar_crucero("05/01/2027", "10/07/2027", self.hoy)
         self.assertEqual(r["texto"], "Crucero: se paga completo al reservar")
-        self.assertEqual(r["plazo"], "Faltan 19 días para el viaje (menos de 2 meses)")
-        r = revisar_crucero("01/02/2027", "21/02/2027", self.hoy)
-        self.assertEqual(r["plazo"], "Faltan 1 mes y 30 días para el viaje (menos de 2 meses)")
-        self.assertEqual(revisar_crucero("22/12/2026", "22/12/2026", self.hoy)["plazo"], "El viaje empieza hoy")
+        self.assertEqual(r["plazo"], "Faltan 14 días para la cancelación (menos de 4 meses)")
+        r = revisar_crucero("01/03/2027", "10/07/2027", self.hoy)
+        self.assertEqual(r["plazo"], "Faltan 2 meses y 7 días para la cancelación (menos de 4 meses)")
+        self.assertEqual(revisar_crucero("22/12/2026", "22/12/2026", self.hoy)["plazo"], "La cancelación del crucero es hoy")
 
-    def test_justo_dos_meses_cuenta_como_anticipo(self):
-        self.assertIn("Fecha límite", revisar_crucero("01/02/2027", "22/02/2027", self.hoy)["texto"])
-        self.assertIn("completo", revisar_crucero("01/02/2027", "21/02/2027", self.hoy)["texto"])
+    def test_justo_cuatro_meses_cuenta_como_plan(self):
+        self.assertIn("Fecha límite", revisar_crucero("22/04/2027", "22/07/2027", self.hoy)["texto"])
+        self.assertIn("completo", revisar_crucero("21/04/2027", "22/07/2027", self.hoy)["texto"])
+
+    def test_el_viaje_ya_no_decide_el_plan(self):
+        self.assertIn("Fecha límite", revisar_crucero("01/06/2027", "02/06/2027", self.hoy)["texto"])
+        self.assertIn("Fecha límite", revisar_crucero("01/06/2027", "", self.hoy)["texto"])
 
     def test_errores_de_la_fecha_del_crucero(self):
         self.assertTrue(revisar_crucero("20/12/2026", "15/07/2027", self.hoy)["texto"].endswith("ya no es reembolsable."))
@@ -134,9 +138,11 @@ class PruebaCrucero(unittest.TestCase):
         self.assertEqual((r["tono"], r["campo"], r["incompleta"]), ("error", "cancelacion_crucero", True))
         self.assertEqual(revisar_crucero("", "15/07/2027", self.hoy)["tono"], "neutro")
 
-    def test_si_ya_pasaron_los_dos_meses_de_la_cancelacion_hay_que_pagar_hoy(self):
-        r = revisar_crucero("01/02/2027", "15/07/2027", self.hoy)  # el límite sería el 01/12/2026
-        self.assertEqual((r["tono"], r["plazo"].startswith("La fecha límite")), ("peligro", True))
+    def test_si_faltan_menos_de_sesenta_dias_la_fecha_limite_ya_paso_pero_hay_plan_solo_con_cuatro_meses(self):
+        # con plan siempre faltan 4 meses o más, así que el límite (60 días antes) queda al menos 2 meses adelante
+        r = revisar_crucero("22/04/2027", "15/07/2027", self.hoy)
+        self.assertEqual(r["texto"], "Fecha límite de pago del crucero: 21/02/2027")
+        self.assertEqual(r["tono"], "exito")
 
 
 if __name__ == "__main__":

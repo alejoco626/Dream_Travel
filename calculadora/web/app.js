@@ -1817,8 +1817,8 @@
   }
 
   // ---------------------------------------------------------------- captura
-  /** La captura se dibuja a 4x (o más en pantallas densas) para que al acercarla el texto siga nítido; se limita para no pasar el tope del lienzo. */
-  const ESCALA_CAPTURA = 4;
+  /** La captura se dibuja con la escala más alta que quepa (hasta 8x): las pequeñas ganan píxeles y las muy grandes bajan para no pasar los topes de lado y de área. */
+  const ESCALA_CAPTURA = 8;
   const PIXELES_MAXIMOS = 36000000;
   const LADO_MAXIMO = 6900;
   // Ancho con el que se dibuja cada captura, para que salga casi cuadrada sin importar el tamaño de la ventana
@@ -2934,7 +2934,7 @@
     const funciones = [
       ["i-mas", "Boletos, diseñadores y cruceros extra", "Con «Boleto extra», «Diseñador extra» y «Crucero extra» agregas todos los que necesites. Quedan agrupados con su conteo, cada uno con el mismo porcentaje que el principal, y puedes ponerles una descripción.", "servicios"],
       ["i-moneda", "Visacuotas", "Elige el banco y la cantidad de cuotas (con la escala o escribiéndola). Banco Industrial permite hasta 18 sin recargo y los demás bancos hasta 12; si pasas ese máximo se agrega un 5 % y se muestra la cuota mensual.", "visacuotas"],
-      ["i-calendario", "Monto para reservar y fecha límite de pago", "El monto suma los boletos, los seguros, las entradas a eventos y los cruceros (el 20 % si faltan 2 meses o más para el viaje; si falta menos, completos), cada uno con su porcentaje, se ve en dólares y en quetzales, y a un lado ves qué servicios incluye. La fecha límite de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda. Con un crucero aparece su fecha de cancelación y su propia fecha límite de pago (2 meses antes de esa cancelación).", "pago"],
+      ["i-calendario", "Monto para reservar y fecha límite de pago", "El monto suma los boletos, los seguros, las entradas a eventos y los cruceros (el 20 % si faltan 4 meses o más para la cancelación del crucero; si falta menos, completos), cada uno con su porcentaje, se ve en dólares y en quetzales, y a un lado ves qué servicios incluye. La fecha límite de pago sale en verde con un mes o más, en amarillo desde 15 días y en rojo con menos, con el tiempo que queda. Con un crucero aparece su fecha de cancelación y su propia fecha límite de pago (60 días antes de esa cancelación).", "pago"],
       ["i-lista", "Detalles de pago", "Precio por persona, total en dólares y quetzales, y la cuota de visacuotas. Toca cualquier cifra para copiarla tal como se ve.", "presupuesto"],
       ["i-lista", "Presupuesto", "Costo y PVP de cada servicio, con lo que se cotizó en el Diseñador. Es de uso interno: no se envía al cliente. Siempre sale en la captura, aunque esté plegado.", "desglose"],
       ["i-mensaje", "Generar mensaje", "Arma el mensaje con el costo de cada servicio, el IMP y el total, listo para copiar y mandar a Reservas. Puedes editarlo antes de copiarlo.", "desglose"],
